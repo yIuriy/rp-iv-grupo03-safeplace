@@ -15,6 +15,7 @@ import '../data/area_risco.dart';
 import '../data/areas_risco_api.dart';
 import '../data/historico_area.dart';
 import 'componentes_area_risco.dart';
+import 'formulario_area_risco_page.dart';
 
 class AreaRiscoDetalhePage extends ConsumerWidget {
   const AreaRiscoDetalhePage({super.key, required this.id});
@@ -70,10 +71,42 @@ class _ConteudoAreaRisco extends ConsumerWidget {
       falha: 'Não foi possível carregar a área de risco.',
       descreverFalha: descreverFalhaDeConsultaAreaRisco,
       aoTentarDeNovo: () => ref.invalidate(areaRiscoProvider(id)),
-      construir: (area, _) => Column(
+      construir: (area, somenteLeitura) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _DadosAreaRisco(area: area),
+          if (gestor) ...[
+            const SizedBox(height: TokensDimensoes.space16),
+            OutlinedButton.icon(
+              onPressed: somenteLeitura || area.id == null
+                  ? null
+                  : () async {
+                      final salva = await abrirFormularioAreaRisco(
+                        context,
+                        area: area,
+                      );
+                      if (salva == null || !context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            mensagemAoSalvarAreaRisco(salva, editando: true),
+                          ),
+                        ),
+                      );
+                    },
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Editar área'),
+            ),
+            if (somenteLeitura) ...[
+              const SizedBox(height: TokensDimensoes.space8),
+              Text(
+                'Cadastros e alterações voltam quando a conexão voltar.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: context.cores.textoSecundario,
+                ),
+              ),
+            ],
+          ],
           const SizedBox(height: TokensDimensoes.space16),
           const Aviso(
             tom: TomAviso.info,

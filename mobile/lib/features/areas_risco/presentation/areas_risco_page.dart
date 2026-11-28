@@ -15,6 +15,7 @@ import '../../../shared/widgets/estados.dart';
 import '../data/area_risco.dart';
 import '../data/areas_risco_api.dart';
 import 'componentes_area_risco.dart';
+import 'formulario_area_risco_page.dart';
 
 /// Filtra áreas localmente por código, nome, descrição, limites ou agentes de risco.
 List<AreaRisco> filtrarAreasRisco(List<AreaRisco> areas, String termo) {
@@ -58,10 +59,21 @@ class _AreasRiscoPageState extends ConsumerState<AreasRiscoPage> {
     });
   }
 
+  Future<void> _cadastrarArea() async {
+    final salva = await abrirFormularioAreaRisco(context);
+    if (salva == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensagemAoSalvarAreaRisco(salva, editando: false)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = areasRiscoPorNivelProvider(_nivel);
     final consulta = ref.watch(provider);
+    final somenteLeitura = consulta.value?.somenteLeitura ?? false;
     final setores = {
       for (final setor
           in ref.watch(setoresProvider).value?.dados ?? const <Setor>[])
@@ -87,6 +99,22 @@ class _AreasRiscoPageState extends ConsumerState<AreasRiscoPage> {
                 : 'Consulte o mapa de riscos, agentes mapeados e as diretrizes de proteção para acesso aos setores.',
             style: secundario,
           ),
+          if (gestor) ...[
+            const SizedBox(height: TokensDimensoes.space12),
+            FilledButton.icon(
+              // Escrita exige servidor: desabilitada offline (RNF08).
+              onPressed: somenteLeitura ? null : _cadastrarArea,
+              icon: const Icon(Icons.add),
+              label: const Text('Cadastrar área'),
+            ),
+            if (somenteLeitura) ...[
+              const SizedBox(height: TokensDimensoes.space8),
+              Text(
+                'Cadastros e alterações voltam quando a conexão voltar.',
+                style: secundario,
+              ),
+            ],
+          ],
           const SizedBox(height: TokensDimensoes.space16),
           CampoTexto(
             rotulo: 'Buscar área',
