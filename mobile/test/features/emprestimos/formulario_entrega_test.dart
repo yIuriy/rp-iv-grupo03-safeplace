@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safeplace/core/api/api_client.dart';
 import 'package:safeplace/features/emprestimos/presentation/formulario_entrega_page.dart';
+import 'package:safeplace/shared/formularios/data.dart';
 
 import '../../apoio.dart';
 import '../epis/epi_test.dart' show capaceteJson;
@@ -15,6 +16,9 @@ import 'apoio_emprestimos.dart';
 
 void main() {
   late ApiEmprestimosFalsa api;
+
+  // A devolução não pode ser anterior a hoje: a data segue o relógio, para o teste não vencer.
+  final devolucao = hoje().add(const Duration(days: 7));
 
   Finder botao(String texto) => find.widgetWithText(FilledButton, texto);
 
@@ -86,7 +90,7 @@ void main() {
     // 4. Preenche a data prevista de devolução
     await tester.enterText(
       campo('Data prevista de devolução'),
-      '25/11/2026',
+      formatarData(devolucao),
     );
     await tester.pumpAndSettle();
 
@@ -136,7 +140,7 @@ void main() {
     expect(ultimaRequisicao?.corpo, {
       'colaboradorId': 10,
       'epiId': 1,
-      'dataDevolucaoPrevista': '2026-11-25',
+      'dataDevolucaoPrevista': dataIso(devolucao),
       'confirmarSubstituicao': true,
       'justificativaSubstituicao':
           'Equipamento anterior quebrou durante o turno.',
@@ -189,7 +193,7 @@ void main() {
 
     await tester.enterText(
       campo('Data prevista de devolução'),
-      '25/11/2026',
+      formatarData(devolucao),
     );
     await tester.pumpAndSettle();
 
