@@ -48,6 +48,16 @@ class AdaptadorFalso implements HttpClientAdapter {
   ) async {
     recebidas.add(options);
     final (status, corpo) = responder(options);
+    if (corpo is RespostaBinaria) {
+      return ResponseBody.fromBytes(
+        corpo.bytes,
+        status,
+        headers: {
+          for (final MapEntry(:key, :value) in corpo.cabecalhos.entries)
+            key: [value],
+        },
+      );
+    }
     return ResponseBody.fromString(
       jsonEncode(corpo),
       status,
@@ -59,4 +69,12 @@ class AdaptadorFalso implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// Corpo não JSON para o [AdaptadorFalso], como o arquivo de um relatório.
+class RespostaBinaria {
+  const RespostaBinaria(this.bytes, {this.cabecalhos = const {}});
+
+  final Uint8List bytes;
+  final Map<String, String> cabecalhos;
 }

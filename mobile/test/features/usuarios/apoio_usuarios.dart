@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,6 +63,12 @@ class ApiUsuariosFalsa implements ApiClient {
   @override
   Future<Object?> delete(String caminho) =>
       _responder(Requisicao('DELETE', caminho));
+
+  @override
+  Future<ArquivoBaixado> baixar(
+    String caminho, {
+    Map<String, Object?>? consulta,
+  }) => throw UnimplementedError();
 }
 
 const sessaoSupervisor = Sessao(
@@ -162,6 +169,7 @@ Future<GoRouter> abrirApp(
   required ApiClient api,
   required String rota,
   ArmazenamentoCache? cache,
+  List<Override> sobreposicoes = const [],
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
@@ -175,6 +183,7 @@ Future<GoRouter> abrirApp(
       armazenamentoCacheProvider.overrideWithValue(
         cache ?? ArmazenamentoCacheEmMemoria(),
       ),
+      ...sobreposicoes,
     ],
   );
   addTearDown(conteiner.dispose);
