@@ -16,6 +16,7 @@ import '../data/area_risco.dart';
 import '../data/areas_risco_api.dart';
 import 'componentes_area_risco.dart';
 import 'formulario_area_risco_page.dart';
+import 'inspecoes_painel.dart';
 import 'setores_painel.dart';
 
 /// Filtra áreas localmente por código, nome, descrição, limites ou agentes de risco.
@@ -42,22 +43,30 @@ class AreasRiscoPage extends ConsumerWidget {
     final sessao = ref.watch(controladorSessaoProvider).value?.sessao;
     if (sessao == null) return const SizedBox.shrink();
 
+    final gestor = sessao.ehGestor;
+
     return DefaultTabController(
-      length: 2,
+      key: ValueKey(gestor),
+      length: gestor ? 3 : 2,
       child: Column(
         children: [
           Material(
             color: Theme.of(context).colorScheme.surface,
-            child: const TabBar(
+            child: TabBar(
               tabs: [
-                Tab(text: 'Áreas de risco'),
-                Tab(text: 'Setores físicos'),
+                const Tab(text: 'Áreas de risco'),
+                const Tab(text: 'Setores físicos'),
+                if (gestor) const Tab(text: 'Inspeções'),
               ],
             ),
           ),
-          const Expanded(
+          Expanded(
             child: TabBarView(
-              children: [_PainelAreasRisco(), SetoresPainel()],
+              children: [
+                const _PainelAreasRisco(),
+                const SetoresPainel(),
+                if (gestor) const InspecoesPainel(),
+              ],
             ),
           ),
         ],
