@@ -1,6 +1,6 @@
-// Tela `/areas-risco` (RF05, UC03, #323): mapa de áreas de risco com busca local, filtro por
-// `nivelPerigo` no servidor e cache offline somente leitura por conta (RNF08). Gestor de Segurança
-// e Supervisor consultam o mapa; ações de cadastro/edição e inspeções são exclusivas do Gestor.
+// Tela `/areas-risco` (RF05, UC03, #323): abas de áreas de risco e setores físicos com busca,
+// filtro por `nivelPerigo` no servidor e cache offline somente leitura por conta (RNF08).
+// Gestor de Segurança mantém os cadastros; Supervisor apenas consulta áreas e setores.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +16,7 @@ import '../data/area_risco.dart';
 import '../data/areas_risco_api.dart';
 import 'componentes_area_risco.dart';
 import 'formulario_area_risco_page.dart';
+import 'setores_painel.dart';
 
 /// Filtra áreas localmente por código, nome, descrição, limites ou agentes de risco.
 List<AreaRisco> filtrarAreasRisco(List<AreaRisco> areas, String termo) {
@@ -33,14 +34,46 @@ List<AreaRisco> filtrarAreasRisco(List<AreaRisco> areas, String termo) {
   }).toList();
 }
 
-class AreasRiscoPage extends ConsumerStatefulWidget {
+class AreasRiscoPage extends ConsumerWidget {
   const AreasRiscoPage({super.key});
 
   @override
-  ConsumerState<AreasRiscoPage> createState() => _AreasRiscoPageState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sessao = ref.watch(controladorSessaoProvider).value?.sessao;
+    if (sessao == null) return const SizedBox.shrink();
+
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: const TabBar(
+              tabs: [
+                Tab(text: 'Áreas de risco'),
+                Tab(text: 'Setores físicos'),
+              ],
+            ),
+          ),
+          const Expanded(
+            child: TabBarView(
+              children: [_PainelAreasRisco(), SetoresPainel()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _AreasRiscoPageState extends ConsumerState<AreasRiscoPage> {
+class _PainelAreasRisco extends ConsumerStatefulWidget {
+  const _PainelAreasRisco();
+
+  @override
+  ConsumerState<_PainelAreasRisco> createState() => _PainelAreasRiscoState();
+}
+
+class _PainelAreasRiscoState extends ConsumerState<_PainelAreasRisco> {
   final _busca = TextEditingController();
   String _termo = '';
   NivelPerigo? _nivel;
