@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -82,6 +84,7 @@ class _CampoTextoState extends State<CampoTexto> {
   @override
   Widget build(BuildContext context) {
     final cores = Theme.of(context).colorScheme;
+    final maximoDeLinhas = widget.textoOculto ? 1 : widget.linhas;
     return TextFormField(
       controller: widget.controlador,
       initialValue: widget.controlador == null ? widget.valorInicial : null,
@@ -89,8 +92,9 @@ class _CampoTextoState extends State<CampoTexto> {
       enabled: widget.habilitado,
       readOnly: widget.somenteLeitura,
       obscureText: widget.textoOculto,
-      minLines: widget.linhas > 1 ? 3 : 1,
-      maxLines: widget.textoOculto ? 1 : widget.linhas,
+      // A área de texto abre com até 3 linhas, sem passar do máximo pedido (`linhas: 2` abre com 2).
+      minLines: maximoDeLinhas > 1 ? min(3, maximoDeLinhas) : 1,
+      maxLines: maximoDeLinhas,
       maxLength: widget.tamanhoMaximo,
       keyboardType: widget.linhas > 1
           ? TextInputType.multiline

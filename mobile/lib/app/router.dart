@@ -7,6 +7,8 @@ import '../core/sessao/controlador_sessao.dart';
 import '../features/areas_risco/presentation/area_risco_detalhe_page.dart';
 import '../features/areas_risco/presentation/areas_risco_page.dart';
 import '../features/autenticacao/presentation/login_page.dart';
+import '../features/capacitacoes/presentation/capacitacoes_colaborador_page.dart';
+import '../features/capacitacoes/presentation/capacitacoes_page.dart';
 import '../features/emprestimos/presentation/emprestimos_page.dart';
 import '../features/epis/presentation/epi_detalhe_page.dart';
 import '../features/epis/presentation/epis_page.dart';
@@ -31,6 +33,7 @@ abstract final class Rotas {
   static const emprestimos = '/emprestimos';
   static const areasRisco = '/areas-risco';
   static const tarefas = '/tarefas';
+  static const capacitacoes = '/capacitacoes';
   static const usuarios = '/usuarios';
   static const perfil = '/perfil';
 
@@ -84,6 +87,7 @@ Widget _telaDo(ItemMenu item, BuildContext context) {
     Rotas.ocorrencias => const OcorrenciasPage(),
     Rotas.areasRisco => const AreasRiscoPage(),
     Rotas.tarefas => const TarefasPage(),
+    Rotas.capacitacoes => const CapacitacoesPage(),
     Rotas.usuarios => const UsuariosPage(),
     Rotas.perfil => const PerfilPage(),
     _ => PaginaEmConstrucao(item: item),
@@ -117,6 +121,13 @@ List<RouteBase> _subrotasDo(ItemMenu item) => [
       path: ':id', // /tarefas/{id}
       builder: (_, state) =>
           TarefaDetalhePage(id: int.tryParse(state.pathParameters['id'] ?? '')),
+    ),
+  if (item.rota == Rotas.capacitacoes)
+    GoRoute(
+      path: ':id', // /capacitacoes/{colaboradorId}
+      builder: (_, state) => CapacitacoesColaboradorPage(
+        id: int.tryParse(state.pathParameters['id'] ?? ''),
+      ),
     ),
   if (kDebugMode && item.rota == Rotas.usuarios)
     GoRoute(

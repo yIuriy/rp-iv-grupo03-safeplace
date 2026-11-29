@@ -95,8 +95,22 @@ void main() {
       isFalse,
     );
 
+    // O formulário de edição é mais longo: o botão só é montado depois de rolar até ele. A lista é
+    // achada pelo ancestral de um campo, porque os campos de texto têm Scrollable próprio.
+    final salvar = find.text('Salvar alterações');
+    await tester.scrollUntilVisible(
+      salvar,
+      200,
+      scrollable: find
+          .ancestor(
+            of: find.text('Código da área'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+
     // Tenta salvar sem preencher justificativa: deve recusar localmente.
-    await tocar(tester, find.text('Salvar alterações'));
+    await tocar(tester, salvar);
     expect(
       noCampo('Justificativa da alteração', 'Informe a justificativa da alteração.'),
       findsOneWidget,
@@ -107,7 +121,7 @@ void main() {
       campo('Justificativa da alteração'),
       'Revisão semestral',
     );
-    await tocar(tester, find.text('Salvar alterações'));
+    await tocar(tester, salvar);
 
     final req = api.chamadas('PUT', '/areas-risco/3').single;
     final corpo = req.corpo! as Map<String, Object?>;
