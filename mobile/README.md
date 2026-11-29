@@ -1,13 +1,37 @@
 # SafePlace mobile (Flutter)
 
-Cliente Android e iOS do SafePlace. Usa o mesmo backend do projeto (`/api`), sem alterações nele. Preparação da máquina: `docs/flutter/configuracao-ambiente.md`.
+Cliente Android e iOS do SafePlace. Usa o mesmo backend do projeto (`/api`), sem alterações nele. Preparação da máquina (Flutter SDK, Android Studio, emulador e Docker): `docs/flutter/configuracao-ambiente.md`.
+
+## Como rodar
+
+1. Suba o banco e o backend na raiz do repositório, com o `.env` da `JWT_SECRET` criado como manda o `README.md` da raiz: `docker compose up -d postgres` e `docker compose up -d --build backend`. A API fica em `http://localhost:8080/api` (Swagger em `/docs`).
+2. Abra um emulador Android (Android Studio, Device Manager) ou conecte um celular com a depuração USB ligada; confira com `flutter devices`.
+3. Em `mobile/`, instale as dependências e rode o app:
 
 ```bash
 flutter pub get
-flutter run                                              # emulador Android, API em 10.0.2.2:8080
+flutter run                                                   # emulador Android, API em 10.0.2.2:8080
 flutter run --dart-define=API_URL=http://localhost:8080/api   # celular por USB, após adb reverse tcp:8080 tcp:8080
+flutter run --dart-define=API_URL=http://192.168.0.10:8080/api # celular no mesmo Wi-Fi: IP da máquina, porta 8080 liberada no firewall
+```
+
+`API_URL` é lida em `lib/core/config.dart` no build (`--dart-define`), não em tempo de execução: para trocar o servidor, rode ou gere o APK de novo. O padrão `10.0.2.2` é o `localhost` da máquina visto de dentro do emulador Android. iOS só compila em macOS com Xcode.
+
+Antes de abrir o PR:
+
+```bash
 dart format . && flutter analyze && flutter test
 ```
+
+### Contas de demonstração
+
+A migração V17 do backend cria as contas locais. A senha, a mesma para os dois perfis com acesso, está no primeiro comentário de `backend/src/main/resources/db/migration/V17__inserir_usuarios_demonstracao.sql`, como no `frontend/README.md` (seção "Primeiro acesso").
+
+| Perfil | E-mail | No app |
+| --- | --- | --- |
+| Gestor de Segurança | `gestor.demo@safeplace.com` | Todos os módulos, cadastros e alertas |
+| Supervisor | `supervisor.demo@safeplace.com` | Consulta, relatos, colaboradores, empréstimos, alocações e relatórios; sem alertas nem cadastros exclusivos do Gestor |
+| Colaborador | `colaborador.demo@safeplace.com` | Sem acesso (não tem senha, RF23) |
 
 ## Estrutura
 
@@ -26,7 +50,7 @@ Regras de dependência: `features` → `core`; `core` nunca → `features`; só 
 
 ## Interfaces para as features
 
-**Cliente HTTP** (`core/api/api_client.dart`): dependa da interface `ApiClient`, lida pelo `apiClientProvider` (`core/api/api_client_provider.dart`). Os métodos (`get`, `post`, `put`, `patch`, `delete`) recebem caminhos relativos a `/api`, devolvem o corpo JSON sem tipo e lançam `FalhaApi` (`status`, `corpo`; `status` nulo = sem resposta). O token vai sozinho; um 401 fora do login encerra a sessão e volta ao login, então a tela não trata 401. Se a feature precisar de algo novo (download binário dos relatórios, na #326), acrescente o método na interface e no `DioApiClient`.
+**Cliente HTTP** (`core/api/api_client.dart`): dependa da interface `ApiClient`, lida pelo `apiClientProvider` (`core/api/api_client_provider.dart`). Os métodos (`get`, `post`, `put`, `patch`, `delete`) recebem caminhos relativos a `/api`, devolvem o corpo JSON sem tipo e lançam `FalhaApi` (`status`, `corpo`; `status` nulo = sem resposta). `baixar` faz o GET de um arquivo e devolve `ArquivoBaixado` (`bytes`, `nome` do `Content-Disposition`, `tipoConteudo`); no erro, o corpo em bytes volta a ser o JSON do backend, para o mapeador de erros ler o `message`. O token vai sozinho; um 401 fora do login encerra a sessão e volta ao login, então a tela não trata 401. Se a feature precisar de algo novo, acrescente o método na interface e no `DioApiClient`.
 
 Cada feature declara a sua porta em `domain/` e a implementa em `data/`, como `Autenticador` e `AutenticacaoApi`:
 
@@ -141,3 +165,28 @@ ColaboradorPicker(
 ```
 
 Por padrão só oferece colaboradores ativos, como o web na entrega de EPI (`somenteAtivos: false` mostra todos); o já escolhido em `colaboradorId` aparece mesmo inativo, para a edição de um registro antigo não perder o vínculo. `validador:` troca a regra de obrigatoriedade. A tela de exemplo (`ExemploColaboradorPickerPage`, só em debug) abre pelo catálogo, em "Componentes das features", ou em `/usuarios/exemplo-seletor`; ela pede login, porque usa a API.
+
+## Relatórios (#326)
+
+`features/relatorios/` entrega o item "Relatórios" do menu, para Gestor de Segurança e Supervisor (matriz do `SecurityConfig`):
+
+- Escolha do relatório (acidentes e incidentes, treinamentos e certificações, áreas de maior risco) e do período: mensal (`mm/aaaa`), anual ou personalizado (data inicial e final). A validação local fica em `domain/validacao_periodo.dart`, com as regras do `PeriodoRelatorioValidador`: datas obrigatórias, início não posterior ao fim e no máximo um ano. O backend valida de novo.
+- **Pré-visualizar** chama `GET /api/relatorios/{tipo}?inicio=&fim=` e mostra os indicadores em cartões e cada seção em tabela, com barra proporcional na coluna "Total" ou "Quantidade". Período sem dados mostra o aviso "Nenhum registro neste período." e as tabelas vazias, sem erro.
+- **Baixar PDF** e **Baixar CSV** chamam `GET /api/relatorios/{tipo}/arquivo?formato=` pelo `ApiClient.baixar`. O arquivo é salvo na pasta de documentos do app (`shared/arquivos/arquivos_do_aparelho.dart`, com `path_provider`) e entregue à folha de compartilhamento do sistema (`share_plus`), de onde a pessoa abre num leitor de PDF ou planilha, envia ou salva no Drive. "Abrir ou compartilhar" reabre a folha sem baixar de novo. A pasta é privada porque os relatórios trazem nomes de colaboradores.
+- Offline (RNF08): a pré-visualização mostra a cópia local da conta com o `AvisoOffline`; o download fica desabilitado, porque o arquivo é gerado pelo servidor e a emissão vai para a trilha de auditoria.
+
+Nos testes, sobrescreva `arquivosDoAparelhoProvider` com `ArquivosEmMemoria` (`test/features/relatorios/apoio_relatorios.dart`) para não tocar no disco nem no canal nativo.
+
+## Testes de fumaça (#326)
+
+Os cenários ficam em `test/fumaca/cenarios_de_fumaca.dart` e cobrem os dois perfis: login, uma ação por módulo (ocorrências, EPIs, empréstimos, usuários, áreas de risco, tarefas, capacitações, relatórios com download e perfil com saída), 401 (senha errada e sessão expirada que volta ao login), 409 (CPF duplicado no campo), 422 (alocação bloqueada com os motivos) e modo offline com escrita desabilitada.
+
+O app roda inteiro (router, casca, sessão, `DioApiClient` com o interceptador de 401, cache offline e telas); só a rede é trocada por `ServidorDeFumaca` (`test/fumaca/servidor_de_fumaca.dart`), um `HttpClientAdapter` que responde como o backend com os dados de exemplo dos testes de cada módulo. Assim a suíte é determinística e não grava nada no banco de desenvolvimento.
+
+```bash
+flutter test test/fumaca                          # junto com a suíte, sem aparelho
+flutter test integration_test -d emulator-5554    # mesmos cenários no emulador ou celular (id de flutter devices)
+```
+
+Para conferir contra o backend real, rode o app (`flutter run`) com as contas de demonstração e siga os mesmos passos.
+
