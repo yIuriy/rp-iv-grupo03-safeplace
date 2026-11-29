@@ -109,7 +109,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(Drawer),
-          matching: find.text('Áreas de risco'),
+          matching: find.text('Capacitações'),
         ),
       );
       await tester.pumpAndSettle();
@@ -117,12 +117,12 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AppBar),
-          matching: find.text('Áreas de risco'),
+          matching: find.text('Capacitações'),
         ),
         findsOneWidget,
       );
       expect(find.text('Funcionalidade em desenvolvimento'), findsOneWidget);
-      expect(find.textContaining('issue #323'), findsOneWidget);
+      expect(find.textContaining('issue #325'), findsOneWidget);
     },
   );
 

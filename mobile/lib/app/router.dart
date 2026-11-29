@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/sessao/controlador_sessao.dart';
+import '../features/areas_risco/presentation/area_risco_detalhe_page.dart';
+import '../features/areas_risco/presentation/areas_risco_page.dart';
 import '../features/autenticacao/presentation/login_page.dart';
 import '../features/emprestimos/presentation/emprestimos_page.dart';
 import '../features/epis/presentation/epi_detalhe_page.dart';
@@ -27,6 +29,7 @@ abstract final class Rotas {
   static const ocorrencias = '/ocorrencias';
   static const epis = '/epis';
   static const emprestimos = '/emprestimos';
+  static const areasRisco = '/areas-risco';
   static const tarefas = '/tarefas';
   static const usuarios = '/usuarios';
   static const perfil = '/perfil';
@@ -79,6 +82,7 @@ Widget _telaDo(ItemMenu item, BuildContext context) {
     Rotas.epis => const EpisPage(),
     Rotas.emprestimos => const EmprestimosPage(),
     Rotas.ocorrencias => const OcorrenciasPage(),
+    Rotas.areasRisco => const AreasRiscoPage(),
     Rotas.tarefas => const TarefasPage(),
     Rotas.usuarios => const UsuariosPage(),
     Rotas.perfil => const PerfilPage(),
@@ -98,6 +102,13 @@ List<RouteBase> _subrotasDo(ItemMenu item) => [
     GoRoute(
       path: ':id', // /ocorrencias/{id}
       builder: (_, state) => OcorrenciaDetalhePage(
+        id: int.tryParse(state.pathParameters['id'] ?? ''),
+      ),
+    ),
+  if (item.rota == Rotas.areasRisco)
+    GoRoute(
+      path: ':id', // /areas-risco/{id}
+      builder: (_, state) => AreaRiscoDetalhePage(
         id: int.tryParse(state.pathParameters['id'] ?? ''),
       ),
     ),
