@@ -1,12 +1,14 @@
 // Tela de relatórios: pré-visualização, período vazio, período inválido recusado localmente,
 // download salvo e compartilhado, falha do servidor, acesso dos dois perfis e modo offline.
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safeplace/core/api/api_client.dart';
 import 'package:safeplace/core/sessao/sessao.dart';
 import 'package:safeplace/features/relatorios/presentation/relatorios_page.dart'
-    show textoDownloadOffline;
+    show textoDownloadOffline, textoFalhaAoSalvar, tituloDownloadOffline;
 import 'package:safeplace/shared/arquivos/arquivos_do_aparelho.dart';
 import 'package:safeplace/shared/offline/cache_offline.dart';
 
@@ -35,6 +37,16 @@ void main() {
     cache: cache,
     sobreposicoes: [arquivosDoAparelhoProvider.overrideWithValue(arquivos)],
   );
+
+  /// A tela é uma lista: rola até o [alvo] ser montado e aparecer.
+  Future<void> rolarAte(WidgetTester tester, Finder alvo) async {
+    await tester.scrollUntilVisible(
+      alvo,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+  }
 
   List<Requisicao> previas() =>
       api.recebidas.where((r) => r.metodo == 'GET').toList();
@@ -121,7 +133,7 @@ void main() {
     expect(previas().single.caminho, '/relatorios/areas-risco');
   });
 
-  testWidgets('baixar PDF salva o arquivo e abre o compartilhamento', (
+  testWidgets('baixar PDF salva e abre o arquivo no leitor do sistema', (
     tester,
   ) async {
     await abrir(tester);
@@ -133,19 +145,25 @@ void main() {
     const caminho =
         '/documentos/relatorios/relatorio-acidentes-2026-01-01-a-2026-12-31.pdf';
     expect(arquivos.salvos[caminho], pdfFalso);
-    expect(arquivos.compartilhados.single, (
+    expect(arquivos.abertos.single, (
       caminho: caminho,
       tipoConteudo: 'application/pdf',
     ));
+    expect(arquivos.compartilhados, isEmpty);
     expect(
       find.text(
         'Relatório baixado: relatorio-acidentes-2026-01-01-a-2026-12-31.pdf.',
       ),
       findsOneWidget,
     );
+    expect(find.text('O arquivo não abriu.'), findsNothing);
 
-    await tocar(tester, find.text('Abrir ou compartilhar'));
-    expect(arquivos.compartilhados, hasLength(2));
+    // Abrir e compartilhar de novo usam o arquivo salvo, sem baixar outra vez.
+    await tocar(tester, find.text('Abrir'));
+    expect(arquivos.abertos, hasLength(2));
+    await tocar(tester, find.text('Compartilhar'));
+    expect(arquivos.compartilhados.single.caminho, caminho);
+    expect(api.recebidas, hasLength(1));
   });
 
   testWidgets('CSV vai com o tipo sem o charset', (tester) async {
@@ -158,7 +176,26 @@ void main() {
     await tocar(tester, find.text('Baixar CSV'));
 
     expect(api.recebidas.single.consulta?['formato'], 'CSV');
-    expect(arquivos.compartilhados.single.tipoConteudo, 'text/csv');
+    expect(arquivos.abertos.single.tipoConteudo, 'text/csv');
+  });
+
+  testWidgets('sem aplicativo para o formato, avisa e oferece compartilhar', (
+    tester,
+  ) async {
+    arquivos.resultadoAoAbrir = ResultadoAbertura.semAplicativo;
+    await abrir(tester);
+    await tocar(tester, find.text('Baixar CSV'));
+
+    expect(find.text('O arquivo não abriu.'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Nenhum aplicativo deste aparelho abre arquivos CSV.',
+      ),
+      findsOneWidget,
+    );
+    await rolarAte(tester, find.text('Compartilhar'));
+    await tocar(tester, find.text('Compartilhar'));
+    expect(arquivos.compartilhados, hasLength(1));
   });
 
   testWidgets('falha do servidor mostra a mensagem do backend', (tester) async {
@@ -174,21 +211,27 @@ void main() {
       find.text('O período do relatório pode ter no máximo um ano.'),
       findsOneWidget,
     );
-    expect(arquivos.compartilhados, isEmpty);
+    expect(arquivos.salvos, isEmpty);
+    expect(arquivos.abertos, isEmpty);
   });
 
-  testWidgets('falha ao gravar no aparelho também é avisada', (tester) async {
-    arquivos.falhaAoSalvar = Exception('disco cheio');
+  testWidgets('falha ao gravar no aparelho diz que o problema é o aparelho', (
+    tester,
+  ) async {
+    arquivos.falhaAoSalvar = const FileSystemException('disco cheio');
     await abrir(tester);
     await tocar(tester, find.text('Baixar PDF'));
-    expect(find.text('O arquivo não foi gerado.'), findsOneWidget);
+
+    expect(find.text(textoFalhaAoSalvar), findsOneWidget);
+    expect(find.textContaining('Não foi possível gerar'), findsNothing);
+    expect(arquivos.abertos, isEmpty);
   });
 
   testWidgets('Supervisor também emite relatórios', (tester) async {
     await abrir(tester, sessao: sessaoSupervisor);
     expect(find.text('Relatórios'), findsWidgets);
     await tocar(tester, find.text('Baixar PDF'));
-    expect(arquivos.compartilhados, hasLength(1));
+    expect(arquivos.abertos, hasLength(1));
   });
 
   testWidgets('offline mostra a cópia local e desabilita o download', (
@@ -203,10 +246,48 @@ void main() {
     await abrir(tester, cache: cache);
     await tocar(tester, find.text('Pré-visualizar'));
 
-    expect(find.text('Modo offline: exibindo dados locais'), findsOneWidget);
-    expect(find.text('Relatório de acidentes e incidentes'), findsOneWidget);
     expect(botao<FilledButton>(tester, 'Baixar PDF').onPressed, isNull);
     expect(botao<FilledButton>(tester, 'Baixar CSV').onPressed, isNull);
+    expect(find.text(tituloDownloadOffline), findsOneWidget);
     expect(find.text(textoDownloadOffline), findsOneWidget);
+    await rolarAte(tester, find.text('Modo offline: exibindo dados locais'));
+    await rolarAte(tester, find.text('Relatório de acidentes e incidentes'));
   });
+
+  testWidgets(
+    'offline antes de pré-visualizar: o download sem resposta desabilita os botões com aviso',
+    (tester) async {
+      api.baixador = (_) => throw const FalhaApi();
+      await abrir(tester);
+      await tocar(tester, find.text('Baixar PDF'));
+
+      expect(find.text(tituloDownloadOffline), findsOneWidget);
+      expect(find.text('O arquivo não foi gerado.'), findsNothing);
+      expect(botao<FilledButton>(tester, 'Baixar PDF').onPressed, isNull);
+      expect(botao<FilledButton>(tester, 'Baixar CSV').onPressed, isNull);
+
+      // A conexão volta: "Tentar de novo" libera os botões.
+      api.baixador = (_) => ArquivoBaixado(bytes: pdfFalso, nome: 'r.pdf');
+      await tocar(tester, find.text('Tentar de novo'));
+      expect(find.text(tituloDownloadOffline), findsNothing);
+      await tocar(tester, find.text('Baixar PDF'));
+      expect(arquivos.abertos, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'pré-visualização sem resposta e sem cópia local também desabilita',
+    (tester) async {
+      api.responder = servidorFora;
+      await abrir(tester);
+      await tocar(tester, find.text('Pré-visualizar'));
+
+      expect(find.text(tituloDownloadOffline), findsOneWidget);
+      expect(botao<FilledButton>(tester, 'Baixar PDF').onPressed, isNull);
+      await rolarAte(
+        tester,
+        find.text('Não foi possível carregar a pré-visualização.'),
+      );
+    },
+  );
 }

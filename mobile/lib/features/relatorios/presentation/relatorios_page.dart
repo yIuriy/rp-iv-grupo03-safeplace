@@ -1,18 +1,22 @@
 // Tela `/relatorios`, menu "Relatórios" (RF18, #326): Gestor de Segurança e Supervisor escolhem o
 // relatório e o período (mês, ano ou um intervalo de até um ano), pré-visualizam o conteúdo e baixam
-// o arquivo em PDF ou CSV. O arquivo fica salvo no aparelho e vai para a folha de compartilhamento
-// do sistema, de onde é aberto ou enviado. O período é conferido aqui antes do envio e de novo no
-// backend.
+// o arquivo em PDF ou CSV. O arquivo fica salvo no aparelho e abre logo em seguida no aplicativo que
+// lê o formato; "Compartilhar" envia por e-mail, Drive ou outro destino. O período é conferido aqui
+// antes do envio e de novo no backend.
 //
-// Sem conexão, a pré-visualização mostra a cópia local da conta (RNF08) e o download fica
-// desabilitado: o arquivo é gerado pelo servidor e a emissão vai para a trilha de auditoria.
+// Sem conexão (RNF08), a pré-visualização mostra a cópia local da conta e o download fica
+// desabilitado com aviso: o arquivo é gerado pelo servidor e a emissão vai para a trilha de
+// auditoria. A tela sabe que está sem conexão pela cópia local, pela pré-visualização ou pelo
+// download que ficaram sem resposta do servidor; "Tentar de novo" libera os botões.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/api/api_client.dart' show ArquivoBaixado, FalhaApi;
 import '../../../core/api/erros.dart';
 import '../../../shared/arquivos/arquivos_do_aparelho.dart';
 import '../../../shared/formularios/data.dart';
+import '../../../shared/offline/cache_offline.dart';
 import '../../../shared/offline/conteudo_com_cache.dart';
 import '../../../shared/tema/cores_safeplace.dart';
 import '../../../shared/tema/tokens.g.dart';
@@ -33,15 +37,34 @@ final descreverFalhaDeRelatorio = criarDescritorDeFalha(
   padrao: 'Não foi possível gerar o relatório. Tente novamente em alguns instantes.',
 );
 
-const textoDownloadOffline =
-    'Sem conexão, o download fica indisponível: o arquivo é gerado pelo servidor e a emissão fica registrada na auditoria.';
+const tituloDownloadOffline = 'Download indisponível sem conexão';
 
-/// `text/csv;charset=UTF-8` vira `text/csv`, que é o que a folha de compartilhamento entende.
+const textoDownloadOffline =
+    'O arquivo é gerado pelo servidor e a emissão fica registrada na auditoria, então o download volta quando a conexão voltar.';
+
+const textoFalhaAoSalvar =
+    'O relatório foi gerado, mas não foi possível salvá-lo no aparelho. Verifique o espaço livre e tente novamente.';
+
+/// Aviso quando o arquivo foi salvo mas não abriu.
+String textoSemAbrir(ArquivoSalvo salvo, ResultadoAbertura resultado) =>
+    resultado == ResultadoAbertura.semAplicativo
+    ? 'Nenhum aplicativo deste aparelho abre arquivos ${salvo.formato}. Use Compartilhar para enviar ao Drive, por e-mail ou para outro aparelho.'
+    : 'Não foi possível abrir o arquivo. Tente de novo ou use Compartilhar.';
+
+/// `text/csv;charset=UTF-8` vira `text/csv`, que é o que o sistema usa para achar o aplicativo.
 String tipoSemParametros(String tipoConteudo) =>
     tipoConteudo.split(';').first.trim();
 
-/// Arquivo já salvo no aparelho, para compartilhar de novo sem baixar outra vez.
-typedef ArquivoSalvo = ({String nome, String caminho, String tipoConteudo});
+/// Falha em que o servidor não respondeu (rede, timeout).
+bool semResposta(Object? erro) => erro is FalhaApi && erro.semResposta;
+
+/// Arquivo já salvo no aparelho, para abrir ou compartilhar de novo sem baixar outra vez.
+typedef ArquivoSalvo = ({
+  String nome,
+  String caminho,
+  String tipoConteudo,
+  String formato,
+});
 
 class RelatoriosPage extends ConsumerStatefulWidget {
   const RelatoriosPage({super.key, this.agora});
@@ -71,6 +94,12 @@ class _RelatoriosPageState extends ConsumerState<RelatoriosPage> {
   FormatoRelatorio? _baixando;
   String? _falhaDownload;
   ArquivoSalvo? _salvo;
+
+  /// Aviso de que o arquivo salvo não abriu (sem aplicativo para o formato ou falha do sistema).
+  String? _avisoAbertura;
+
+  /// Um download ficou sem resposta do servidor: os botões ficam desabilitados até "Tentar de novo".
+  var _semConexao = false;
 
   @override
   void dispose() {
@@ -104,6 +133,13 @@ class _RelatoriosPageState extends ConsumerState<RelatoriosPage> {
     setState(() => _pedido = pedido);
   }
 
+  /// Libera os downloads e, se houver pré-visualização, consulta o servidor de novo.
+  void _tentarDeNovo() {
+    final pedido = _pedido;
+    if (pedido != null) ref.invalidate(relatorioProvider(pedido));
+    setState(() => _semConexao = false);
+  }
+
   Future<void> _baixar(FormatoRelatorio formato) async {
     final periodo = _lerPeriodo();
     if (periodo == null) return;
@@ -111,52 +147,85 @@ class _RelatoriosPageState extends ConsumerState<RelatoriosPage> {
     setState(() {
       _baixando = formato;
       _falhaDownload = null;
+      _avisoAbertura = null;
       _salvo = null;
     });
-    final arquivos = ref.read(arquivosDoAparelhoProvider);
-    ArquivoSalvo? salvo;
+    final ArquivoBaixado arquivo;
     try {
-      final arquivo = await ref
+      arquivo = await ref
           .read(relatorioRepositoryProvider)
           .baixar(tipo, periodo, formato);
-      final nome = arquivo.nome ?? nomePadraoDoArquivo(tipo, periodo, formato);
-      final caminho = await arquivos.salvar(nome, arquivo.bytes);
-      salvo = (
-        nome: nome,
-        caminho: caminho,
-        tipoConteudo: tipoSemParametros(
-          arquivo.tipoConteudo ?? formato.tipoConteudo,
-        ),
-      );
     } catch (erro) {
       if (!mounted) return;
       setState(() {
         _baixando = null;
-        _falhaDownload = descreverFalhaDeRelatorio(erro);
+        // Sem resposta do servidor, a tela passa ao estado sem conexão em vez de mostrar erro.
+        if (semResposta(erro)) {
+          _semConexao = true;
+        } else {
+          _falhaDownload = descreverFalhaDeRelatorio(erro);
+        }
       });
       return;
     }
+    final nome = arquivo.nome ?? nomePadraoDoArquivo(tipo, periodo, formato);
+    final String caminho;
+    try {
+      caminho = await ref
+          .read(arquivosDoAparelhoProvider)
+          .salvar(nome, arquivo.bytes);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _baixando = null;
+        _falhaDownload = textoFalhaAoSalvar;
+      });
+      return;
+    }
+    final ArquivoSalvo salvo = (
+      nome: nome,
+      caminho: caminho,
+      tipoConteudo: tipoSemParametros(
+        arquivo.tipoConteudo ?? formato.tipoConteudo,
+      ),
+      formato: formato.codigo,
+    );
     if (!mounted) return;
     setState(() {
       _baixando = null;
       _salvo = salvo;
     });
-    await _compartilhar(salvo, tipo.rotulo);
+    await _abrir(salvo);
   }
 
-  Future<void> _compartilhar(ArquivoSalvo salvo, [String? assunto]) async {
+  /// Abre no aplicativo do sistema que lê o formato; sem ele, avisa e sugere compartilhar.
+  Future<void> _abrir(ArquivoSalvo salvo) async {
+    setState(() => _avisoAbertura = null);
+    ResultadoAbertura resultado;
+    try {
+      resultado = await ref
+          .read(arquivosDoAparelhoProvider)
+          .abrir(salvo.caminho, tipoConteudo: salvo.tipoConteudo);
+    } catch (_) {
+      resultado = ResultadoAbertura.falha;
+    }
+    if (!mounted || resultado == ResultadoAbertura.aberto) return;
+    setState(() => _avisoAbertura = textoSemAbrir(salvo, resultado));
+  }
+
+  Future<void> _compartilhar(ArquivoSalvo salvo) async {
     try {
       await ref
           .read(arquivosDoAparelhoProvider)
           .compartilhar(
             salvo.caminho,
             tipoConteudo: salvo.tipoConteudo,
-            assunto: assunto ?? salvo.nome,
+            assunto: salvo.nome,
           );
     } catch (_) {
       if (!mounted) return;
       setState(
-        () => _falhaDownload = 'O arquivo foi salvo, mas a folha de compartilhamento não abriu. Tente compartilhar de novo.',
+        () => _avisoAbertura = 'A folha de compartilhamento não abriu. Tente compartilhar de novo.',
       );
     }
   }
@@ -170,7 +239,11 @@ class _RelatoriosPageState extends ConsumerState<RelatoriosPage> {
     final consulta = pedido == null
         ? null
         : ref.watch(relatorioProvider(pedido));
-    final offline = consulta?.value?.somenteLeitura ?? false;
+    final previaOffline =
+        (consulta?.value?.somenteLeitura ?? false) ||
+        (consulta is AsyncError<Consultado<Relatorio>> &&
+            semResposta(consulta.error));
+    final offline = _semConexao || previaOffline;
     final secundario = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: context.cores.textoSecundario);
     final ocupado = _baixando != null;
@@ -243,8 +316,15 @@ class _RelatoriosPageState extends ConsumerState<RelatoriosPage> {
             ],
           ),
           if (offline) ...[
-            const SizedBox(height: TokensDimensoes.space8),
-            Text(textoDownloadOffline, style: secundario),
+            const SizedBox(height: TokensDimensoes.space16),
+            Aviso(
+              tom: TomAviso.alerta,
+              anunciar: true,
+              titulo: tituloDownloadOffline,
+              mensagem: textoDownloadOffline,
+              rotuloAcao: 'Tentar de novo',
+              aoAgir: _tentarDeNovo,
+            ),
           ],
           if (_falhaDownload != null) ...[
             const SizedBox(height: TokensDimensoes.space16),
@@ -261,9 +341,36 @@ class _RelatoriosPageState extends ConsumerState<RelatoriosPage> {
               tom: TomAviso.sucesso,
               anunciar: true,
               titulo: 'Relatório baixado: ${salvo.nome}.',
-              mensagem: 'O arquivo ficou salvo no aparelho. Abra ou envie pela folha de compartilhamento.',
-              rotuloAcao: 'Abrir ou compartilhar',
-              aoAgir: () => _compartilhar(salvo),
+              mensagem: 'O arquivo ficou salvo no aparelho.',
+            ),
+            if (_avisoAbertura != null) ...[
+              const SizedBox(height: TokensDimensoes.space8),
+              Aviso(
+                tom: TomAviso.alerta,
+                anunciar: true,
+                titulo: 'O arquivo não abriu.',
+                mensagem: _avisoAbertura,
+              ),
+            ],
+            const SizedBox(height: TokensDimensoes.space8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _abrir(salvo),
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('Abrir'),
+                  ),
+                ),
+                const SizedBox(width: TokensDimensoes.space8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _compartilhar(salvo),
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('Compartilhar'),
+                  ),
+                ),
+              ],
             ),
           ],
           const SizedBox(height: TokensDimensoes.space24),

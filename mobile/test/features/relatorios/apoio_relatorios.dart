@@ -118,11 +118,15 @@ class ApiRelatoriosFalsa implements ApiClient {
   Future<Object?> delete(String caminho) => throw UnimplementedError();
 }
 
-/// Disco e folha de compartilhamento em memória.
+/// Disco, aplicativos do sistema e folha de compartilhamento em memória.
 class ArquivosEmMemoria implements ArquivosDoAparelho {
   final Map<String, Uint8List> salvos = {};
+  final List<({String caminho, String tipoConteudo})> abertos = [];
   final List<({String caminho, String tipoConteudo})> compartilhados = [];
   Object? falhaAoSalvar;
+
+  /// Resposta do sistema ao pedido para abrir (sem aplicativo, falha).
+  ResultadoAbertura resultadoAoAbrir = ResultadoAbertura.aberto;
 
   @override
   Future<String> salvar(String nome, Uint8List bytes) async {
@@ -130,6 +134,15 @@ class ArquivosEmMemoria implements ArquivosDoAparelho {
     final caminho = '/documentos/relatorios/$nome';
     salvos[caminho] = bytes;
     return caminho;
+  }
+
+  @override
+  Future<ResultadoAbertura> abrir(
+    String caminho, {
+    required String tipoConteudo,
+  }) async {
+    abertos.add((caminho: caminho, tipoConteudo: tipoConteudo));
+    return resultadoAoAbrir;
   }
 
   @override
