@@ -47,4 +47,10 @@ class ApiEpisFalsa implements ApiClient {
   @override
   Future<Object?> delete(String caminho) =>
       _responder(Requisicao('DELETE', caminho));
+
+  @override
+  Future<ArquivoBaixado> baixar(
+    String caminho, {
+    Map<String, Object?>? consulta,
+  }) => throw UnimplementedError();
 }

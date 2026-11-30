@@ -110,6 +110,7 @@ O [PlantUML da proposta hexagonal](../diagramas/arquitetura/safeplace-arquitetur
 | Backend | Java 21 e Spring Boot 4.1.1 em [pom.xml](../../backend/pom.xml). |
 | Persistência | Spring Data JPA (entidades no domínio, conforme a [decisão #254](decisao-entidades-jpa-dominio.md)), PostgreSQL e Flyway; conexão em [application.yaml](../../backend/src/main/resources/application.yaml), ocorrências em [V1__create_ocorrencias.sql](../../backend/src/main/resources/db/migration/V1__create_ocorrencias.sql) e estoque de EPIs em [V2__create_epis.sql](../../backend/src/main/resources/db/migration/V2__create_epis.sql). |
 | Interface | React 19, TypeScript e Vite 8 em [package.json](../../frontend/package.json). |
+| Cliente móvel | Flutter (Dart 3), Riverpod, go_router e dio em [pubspec.yaml](../../mobile/pubspec.yaml); detalhes na seção 8. |
 | Ambiente local | [Docker Compose](../../docker-compose.yml) com PostgreSQL 16, backend e frontend na mesma máquina. |
 | Documentação da API | Springdoc configurado em `application.yaml`: interface em `/docs` e descrição OpenAPI em `/v3/api-docs`. |
 
@@ -180,3 +181,38 @@ Pontos ainda não atendidos ou fora da entrega:
 - RNF05 está atendido no módulo de áreas de risco através do registro de logs de auditoria imutáveis com autoria e data/hora (`LogAuditoria`); sua extensão para os demais fluxos do sistema permanece no backlog.
 - O Compose fornece `VITE_API_URL` e o cliente HTTP a lê, aceitando `VITE_URL_API` como nome anterior; o valor local padrão está documentado no README do frontend.
 - A carga inicial do primeiro Gestor de Segurança, prevista na seção 3.1 da especificação do MVP, é feita pela migração V17, que cria contas locais de demonstração de Gestor, Supervisor e Colaborador.
+
+## 8. Cliente Flutter
+
+O app Android e iOS fica em `mobile/` (issues #315 a #326) e é mais um adaptador de entrada do sistema: consome a mesma API REST do frontend web (`/api`), sem endpoints próprios e sem alteração no backend. As regras de negócio continuam no backend; o app valida localmente só para responder antes do envio, com as mesmas mensagens dos validadores do servidor, que validam tudo de novo. Instruções de execução, `--dart-define`, emulador e contas de demonstração estão no [README do mobile](../../mobile/README.md); a preparação da máquina, em [Ambiente Flutter](../flutter/configuracao-ambiente.md).
+
+### 8.1. Organização
+
+O app repete a separação de portas e adaptadores dentro de cada funcionalidade:
+
+| Pasta | Responsabilidade |
+| --- | --- |
+| `lib/core/` | Configuração (`API_URL`), cliente HTTP (`ApiClient` e a implementação `DioApiClient`, única classe que conhece o dio), leitura defensiva das respostas, mapeador de erros e sessão. Não importa nenhuma funcionalidade. |
+| `lib/shared/` | Tema gerado dos tokens do design system, widgets comuns, formulários (data, CPF), cache offline e arquivos do aparelho. |
+| `lib/features/<modulo>/domain/` | Portas da funcionalidade (`XRepository`) e validação local, portada de `frontend/src/features/<modulo>/validacao*.ts`. |
+| `lib/features/<modulo>/data/` | Modelos lidos com `X.ler` (campo ausente ou nulo vira valor de reserva) e adaptadores que chamam a API, além dos providers de leitura com cache. |
+| `lib/features/<modulo>/presentation/` | Telas e diálogos. |
+| `lib/app/` | Composição: router, menu por perfil, casca e ligações entre `core` e `shared`. É o único lugar que junta as funcionalidades. |
+
+As dependências apontam para dentro: `features` usa `core` e `shared`; `core` não conhece nenhuma funcionalidade. Os módulos são os mesmos do web: ocorrências, EPIs, empréstimos, usuários, áreas de risco, tarefas, capacitações, relatórios e perfil.
+
+### 8.2. Decisões
+
+| Tema | Decisão |
+| --- | --- |
+| Autenticação (RNF03) | `POST /api/auth/login` devolve o JWT, guardado no armazenamento seguro do aparelho (Keystore ou Keychain). O interceptador do dio anexa o token; um 401 fora do login encerra a sessão e volta ao login, pois o backend não tem refresh token. |
+| Acesso por perfil (RNF03) | O menu e as rotas seguem a matriz do `SecurityConfig`: Gestor de Segurança e Supervisor veem os módulos de consulta; alertas e cadastros exclusivos do Gestor ficam escondidos para o Supervisor, e rota de outro perfil aberta pelo endereço volta ao início. O backend continua recusando com 403. |
+| Erros | O corpo `{timestamp, status, error, message}` é lido em `core/api/erros.dart`, que escolhe a mensagem por status (Strategy, como no web): 400, 404, 409 e 422 mostram o `message` do backend; falha sem resposta vira aviso de conexão. |
+| Offline (RNF08) | Somente leitura: as consultas (GET) guardam a resposta por conta no armazenamento seguro e, quando o servidor não responde, a tela mostra a cópia com o aviso de modo offline e a data da última sincronização. Cadastros, alterações e downloads ficam desabilitados; nada é enfileirado para envio posterior. Sair ou expirar a sessão apaga a cópia da conta. |
+| Relatórios (RF18) | Pré-visualização em JSON e download em CSV ou PDF pelo `ApiClient.baixar`. O arquivo é salvo na pasta privada do app e aberto no aplicativo do sistema que lê o formato; o compartilhamento (e-mail, Drive) é uma ação separada, porque a folha de compartilhamento do Android não oferece os leitores. A emissão fica na trilha de auditoria do backend. |
+| Acessibilidade (RNF11) | Rótulos semânticos em campos, avisos anunciados ao leitor de tela, textos do Material em pt-BR e cores dos tokens do design system com contraste conferido em teste. |
+
+### 8.3. Testes
+
+`flutter analyze` e `flutter test` rodam testes unitários (modelos, validação, cliente HTTP, cache), testes de widget por tela (fluxo principal, perfis e modo offline) e a suíte de fumaça. A suíte de fumaça (`test/fumaca/`, também executável no aparelho por `integration_test/`) monta o app inteiro com o `DioApiClient` real e troca só a rede por um servidor simulado, cobrindo login dos dois perfis, uma ação por módulo (detalhes, devolução de empréstimo, busca, download de relatório), 401, 409, 422 e modo offline.
+

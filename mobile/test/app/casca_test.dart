@@ -101,7 +101,7 @@ void main() {
   });
 
   testWidgets(
-    'item do menu troca a tela e o título; módulo pendente diz qual issue o entrega',
+    'item do menu troca a tela e o título, sem página em construção',
     (tester) async {
       await abrir(tester, sessaoGestor);
       await abrirMenu(tester);
@@ -121,8 +121,9 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Funcionalidade em desenvolvimento'), findsOneWidget);
-      expect(find.textContaining('issue #326'), findsOneWidget);
+      expect(find.text('Escolha o relatório e o período'), findsOneWidget);
+      // Com a #322 e a #326 entregues, nenhum item do menu cai na página "em construção".
+      expect(find.text('Funcionalidade em desenvolvimento'), findsNothing);
     },
   );
 

@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safeplace/core/api/api_client.dart';
@@ -88,5 +90,112 @@ void main() {
     final api = cliente(AdaptadorFalso((_) => (403, {'status': 403})));
     await expectLater(api.get('/usuarios'), falhaCom(403));
     expect(expiracoes, 0);
+  });
+
+  group('baixar', () {
+    test('devolve os bytes, o nome do Content-Disposition e o tipo', () async {
+      final pdf = Uint8List.fromList(utf8.encode('%PDF-1.7'));
+      final adaptador = AdaptadorFalso(
+        (_) => (
+          200,
+          RespostaBinaria(
+            pdf,
+            cabecalhos: {
+              'content-type': 'application/pdf',
+              'content-disposition': 'attachment; filename="relatorio-acidentes-2026-01-01-a-2026-12-31.pdf"',
+            },
+          ),
+        ),
+      );
+
+      final arquivo = await cliente(
+        adaptador,
+      ).baixar('/relatorios/acidentes/arquivo', consulta: {'formato': 'PDF'});
+
+      expect(arquivo.bytes, pdf);
+      expect(arquivo.nome, 'relatorio-acidentes-2026-01-01-a-2026-12-31.pdf');
+      expect(arquivo.tipoConteudo, 'application/pdf');
+      expect(adaptador.recebidas.single.queryParameters, {'formato': 'PDF'});
+      expect(adaptador.recebidas.single.headers['Authorization'], 'Bearer abc');
+    });
+
+    test('sem cabeçalhos, nome e tipo ficam nulos', () async {
+      final adaptador = AdaptadorFalso(
+        (_) => (200, RespostaBinaria(Uint8List.fromList([1, 2, 3]))),
+      );
+      final arquivo = await cliente(adaptador).baixar('/arquivo');
+      expect(arquivo.bytes, [1, 2, 3]);
+      expect(arquivo.nome, isNull);
+      expect(arquivo.tipoConteudo, isNull);
+    });
+
+    test('erro em bytes volta a ser o JSON do backend', () async {
+      final corpo = utf8.encode(
+        jsonEncode({
+          'status': 400,
+          'message': 'O período do relatório pode ter no máximo um ano.',
+        }),
+      );
+      final api = cliente(
+        AdaptadorFalso(
+          (_) => (400, RespostaBinaria(Uint8List.fromList(corpo))),
+        ),
+      );
+      await expectLater(
+        api.baixar('/relatorios/acidentes/arquivo'),
+        throwsA(
+          isA<FalhaApi>()
+              .having((f) => f.status, 'status', 400)
+              .having(
+                (f) => (f.corpo as Map)['message'],
+                'message',
+                'O período do relatório pode ter no máximo um ano.',
+              ),
+        ),
+      );
+    });
+
+    test('401 no download também encerra a sessão', () async {
+      final api = cliente(
+        AdaptadorFalso((_) => (401, RespostaBinaria(Uint8List(0)))),
+      );
+      await expectLater(
+        api.baixar('/relatorios/acidentes/arquivo'),
+        falhaCom(401),
+      );
+      expect(expiracoes, 1);
+    });
+  });
+
+  group('nomeDoContentDisposition', () {
+    test('lê o filename simples, com ou sem aspas', () {
+      expect(nomeDoContentDisposition('attachment; filename="a.pdf"'), 'a.pdf');
+      expect(nomeDoContentDisposition('attachment; filename=b.csv'), 'b.csv');
+    });
+
+    test('prefere o filename* codificado em UTF-8', () {
+      expect(
+        nomeDoContentDisposition(
+          "attachment; filename=\"relat_rio.pdf\"; filename*=UTF-8''relat%C3%B3rio.pdf",
+        ),
+        'relatório.pdf',
+      );
+    });
+
+    test('descarta pastas no nome e ausência vira nulo', () {
+      expect(
+        nomeDoContentDisposition('attachment; filename="../../segredo.pdf"'),
+        'segredo.pdf',
+      );
+      expect(nomeDoContentDisposition('attachment; filename=".."'), isNull);
+      expect(nomeDoContentDisposition('attachment'), isNull);
+      expect(nomeDoContentDisposition(null), isNull);
+    });
+  });
+
+  test('corpo de erro que não é JSON fica como texto', () {
+    expect(corpoDeErroEmBytes(utf8.encode('falhou')), 'falhou');
+    expect(corpoDeErroEmBytes(<int>[]), isNull);
+    expect(corpoDeErroEmBytes({'message': 'x'}), {'message': 'x'});
   });
 }

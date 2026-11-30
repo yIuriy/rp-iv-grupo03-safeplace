@@ -4,6 +4,7 @@ set -eu
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 BACKEND_DIR="$REPO_ROOT/backend"
+MOBILE_DIR="$REPO_ROOT/mobile"
 
 if [ ! -x "$BACKEND_DIR/mvnw" ]; then
   echo "❌ Maven Wrapper não encontrado em $BACKEND_DIR/mvnw."
@@ -13,12 +14,25 @@ fi
 
 echo "Validando projeto antes do push..."
 
-if (cd "$BACKEND_DIR" && ./mvnw clean verify); then
-  echo "✅ Build e testes passaram."
-  echo "Push liberado."
-  exit 0
+if ! (cd "$BACKEND_DIR" && ./mvnw clean verify); then
+  echo "❌ Build ou testes do backend falharam."
+  echo "Push cancelado."
+  exit 1
+fi
+echo "✅ Build e testes do backend passaram."
+
+# Cliente Flutter (#326): só valida onde o SDK está instalado, para não travar quem trabalha
+# apenas no backend ou no frontend web.
+if command -v flutter >/dev/null 2>&1; then
+  if ! (cd "$MOBILE_DIR" && flutter analyze && flutter test); then
+    echo "❌ Análise ou testes do app Flutter falharam."
+    echo "Push cancelado."
+    exit 1
+  fi
+  echo "✅ Análise e testes do app Flutter passaram."
+else
+  echo "⚠️  Flutter não encontrado: validação do app em mobile/ ignorada."
 fi
 
-echo "❌ Build ou testes falharam."
-echo "Push cancelado."
-exit 1
+echo "Push liberado."
+exit 0

@@ -16,6 +16,7 @@ import '../features/inicio/presentation/inicio_page.dart';
 import '../features/notificacoes/presentation/alertas_page.dart';
 import '../features/ocorrencias/presentation/ocorrencia_detalhe_page.dart';
 import '../features/ocorrencias/presentation/ocorrencias_page.dart';
+import '../features/relatorios/presentation/relatorios_page.dart';
 import '../features/tarefas/presentation/tarefa_detalhe_page.dart';
 import '../features/tarefas/presentation/tarefas_page.dart';
 import '../features/usuarios/presentation/exemplo_colaborador_picker_page.dart';
@@ -36,6 +37,7 @@ abstract final class Rotas {
   static const tarefas = '/tarefas';
   static const alertas = '/alertas';
   static const capacitacoes = '/capacitacoes';
+  static const relatorios = '/relatorios';
   static const usuarios = '/usuarios';
   static const perfil = '/perfil';
 
@@ -95,6 +97,7 @@ Widget _telaDo(ItemMenu item, BuildContext context) {
       aoAbrirEpi: (id) => context.go('${Rotas.epis}/$id'),
     ),
     Rotas.capacitacoes => const CapacitacoesPage(),
+    Rotas.relatorios => const RelatoriosPage(),
     Rotas.usuarios => const UsuariosPage(),
     Rotas.perfil => const PerfilPage(),
     _ => PaginaEmConstrucao(item: item),

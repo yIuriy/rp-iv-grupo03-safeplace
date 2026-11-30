@@ -44,6 +44,12 @@ class ApiFalsa implements ApiClient {
 
   @override
   Future<Object?> delete(String caminho) => throw UnimplementedError();
+
+  @override
+  Future<ArquivoBaixado> baixar(
+    String caminho, {
+    Map<String, Object?>? consulta,
+  }) => throw UnimplementedError();
 }
 
 /// Servidor fora do ar: o cliente lança [FalhaApi] sem status.
