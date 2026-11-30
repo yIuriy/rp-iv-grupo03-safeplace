@@ -11,6 +11,7 @@ import '../features/emprestimos/presentation/emprestimos_page.dart';
 import '../features/epis/presentation/epi_detalhe_page.dart';
 import '../features/epis/presentation/epis_page.dart';
 import '../features/inicio/presentation/inicio_page.dart';
+import '../features/notificacoes/presentation/alertas_page.dart';
 import '../features/ocorrencias/presentation/ocorrencia_detalhe_page.dart';
 import '../features/ocorrencias/presentation/ocorrencias_page.dart';
 import '../features/tarefas/presentation/tarefa_detalhe_page.dart';
@@ -31,6 +32,7 @@ abstract final class Rotas {
   static const emprestimos = '/emprestimos';
   static const areasRisco = '/areas-risco';
   static const tarefas = '/tarefas';
+  static const alertas = '/alertas';
   static const usuarios = '/usuarios';
   static const perfil = '/perfil';
 
@@ -84,6 +86,11 @@ Widget _telaDo(ItemMenu item, BuildContext context) {
     Rotas.ocorrencias => const OcorrenciasPage(),
     Rotas.areasRisco => const AreasRiscoPage(),
     Rotas.tarefas => const TarefasPage(),
+    Rotas.alertas => AlertasPage(
+      aoAbrirOcorrencia: (id) => context.go('${Rotas.ocorrencias}/$id'),
+      aoAbrirOcorrencias: () => context.go(Rotas.ocorrencias),
+      aoAbrirEpi: (id) => context.go('${Rotas.epis}/$id'),
+    ),
     Rotas.usuarios => const UsuariosPage(),
     Rotas.perfil => const PerfilPage(),
     _ => PaginaEmConstrucao(item: item),
