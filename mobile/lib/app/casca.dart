@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/sessao/controlador_sessao.dart';
+import '../features/notificacoes/presentation/notificacoes_menu_acao.dart';
 import '../shared/tema/cores_safeplace.dart';
 import '../shared/tema/tokens.g.dart';
 import '../shared/widgets/dialogo_confirmacao.dart';
@@ -62,6 +63,12 @@ class CascaApp extends ConsumerWidget {
               : null,
           title: Text(atual?.rotuloPara(sessao.perfil) ?? 'SafePlace'),
           actions: [
+            if (sessao.ehGestor)
+              BotaoNotificacoesAppBar(
+                aoAbrirOcorrencia: (id) => context.go('/ocorrencias/$id'),
+                aoAbrirOcorrencias: () => context.go('/ocorrencias'),
+                aoAbrirAlertas: () => context.go('/alertas'),
+              ),
             TextButton(
               onPressed: () => _sair(context, ref),
               child: const Text('Sair'),
