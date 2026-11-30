@@ -162,6 +162,17 @@ void registrarCenariosDeFumaca() {
           findsOneWidget,
         );
 
+        // Alertas (só do Gestor): notificações e análise de projeção dos EPIs.
+        if (gestor) {
+          await app.tocarEm(app.noMenu('Alertas'));
+          expect(find.text(mensagemDaNotificacao), findsWidgets);
+          await app.tocarEm(find.text('Projeções e EPIs'));
+          await app.tocarEm(find.text('Solicitar análise de projeção'));
+          expect(app.servidor.recebidas, contains('POST /projecoes/analise'));
+          expect(find.text('Análise concluída'), findsOneWidget);
+          await app.abrirMenu();
+        }
+
         // Ocorrências: abre o detalhe pela lista.
         await app.tocarEm(app.noMenu('Ocorrências'));
         await app.abrirDetalhe(

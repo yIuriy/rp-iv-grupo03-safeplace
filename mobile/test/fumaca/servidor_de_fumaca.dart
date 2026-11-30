@@ -49,6 +49,54 @@ const motivosDoBloqueio = [
   'Treinamento de solda pendente.',
 ];
 
+const mensagemDaNotificacao = 'Novo acidente registrado na Prensa hidráulica.';
+
+const _notificacaoOcorrenciaJson = <String, Object?>{
+  'id': 1,
+  'ocorrenciaId': 7,
+  'tipoOcorrencia': 'ACIDENTE',
+  'numeroProtocoloCAT': 'CAT-2026-0007',
+  'areaNome': 'Prensa hidráulica',
+  'mensagem': mensagemDaNotificacao,
+  'criadaEm': '2026-11-29T10:15:00',
+};
+
+const _notificacaoAcaoJson = <String, Object?>{
+  'id': 2,
+  'idAcao': 12,
+  'idOcorrencia': 7,
+  'motivo': 'PRAZO',
+  'responsavelTipo': 'COLABORADOR',
+  'responsavelId': 10,
+  'responsavelNome': 'João da Silva',
+  'prazo': '2026-12-01',
+  'dataAviso': '2026-11-29',
+  'mensagem': 'Ação #12 da ocorrência #7 com prazo em 01/12/2026.',
+  'criadaEm': '2026-11-29T11:00:00',
+};
+
+const _alertaReposicaoJson = <String, Object?>{
+  'epiId': 5,
+  'nomeEpi': 'Cinto paraquedista',
+  'tipoAlerta': 'ESTOQUE_CRITICO',
+  'mensagem': 'Estoque abaixo do mínimo.',
+  'dataLimiteEstimada': null,
+  'diasRestantes': null,
+  'prioridade': 'CRITICA',
+};
+
+const _projecaoJson = <String, Object?>{
+  'id': 20,
+  'epiId': 5,
+  'nomeEpi': 'Cinto paraquedista',
+  'dataProjecao': '2026-11-29',
+  'dataEstimadaDescarte': '2026-12-18',
+  'justificativa': 'Uso intensivo em setor de risco alto.',
+  'validadeCa': '2027-03-10',
+  'quantidadeDisponivel': 8,
+  'estoqueMinimo': 2,
+};
+
 class _Conta {
   const _Conta(this.nome, this.perfil);
 
@@ -175,6 +223,19 @@ class ServidorDeFumaca implements HttpClientAdapter {
         'estadoDevolucao': (r.corpo as Map?)?['estado'],
       },
       ('GET', '/ocorrencias/7/planos-acao') => <Object?>[],
+      ('GET', '/notificacoes') => [_notificacaoOcorrenciaJson],
+      ('GET', '/notificacoes/acoes') => [_notificacaoAcaoJson],
+      ('GET', '/projecoes/alertas') => [_alertaReposicaoJson],
+      ('GET', '/projecoes') => [_projecaoJson],
+      ('GET', '/projecoes/epi/5') => [_projecaoJson],
+      ('POST', '/projecoes/analise') => {
+        'projecoes': [_projecaoJson],
+        'pendenciasFalhas': <Object?>[],
+        'alertas': [_alertaReposicaoJson],
+        'totalProcessados': 1,
+        'totalSucesso': 1,
+        'totalPendencias': 0,
+      },
       ('GET', '/emprestimos/epis-disponiveis') => [luvaJson],
       ('GET', '/tarefas/1/alocacoes') => <Object?>[],
       ('GET', '/tarefas/1/aptidao/10') => {

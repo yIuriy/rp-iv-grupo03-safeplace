@@ -101,7 +101,7 @@ void main() {
   });
 
   testWidgets(
-    'item do menu troca a tela e o título; módulo pendente diz qual issue o entrega',
+    'item do menu troca a tela e o título, sem página em construção',
     (tester) async {
       await abrir(tester, sessaoGestor);
       await abrirMenu(tester);
@@ -109,7 +109,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(Drawer),
-          matching: find.text('Alertas'),
+          matching: find.text('Relatórios'),
         ),
       );
       await tester.pumpAndSettle();
@@ -117,12 +117,13 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(AppBar),
-          matching: find.text('Alertas'),
+          matching: find.text('Relatórios'),
         ),
         findsOneWidget,
       );
-      expect(find.text('Funcionalidade em desenvolvimento'), findsOneWidget);
-      expect(find.textContaining('issue #322'), findsOneWidget);
+      expect(find.text('Escolha o relatório e o período'), findsOneWidget);
+      // Com a #322 e a #326 entregues, nenhum item do menu cai na página "em construção".
+      expect(find.text('Funcionalidade em desenvolvimento'), findsNothing);
     },
   );
 
