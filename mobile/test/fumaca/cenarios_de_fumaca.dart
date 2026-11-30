@@ -64,6 +64,16 @@ class AppDeFumaca {
     await tester.pumpAndSettle();
   }
 
+  /// Toca no item da lista e confere que o detalhe abriu sem aviso de falha.
+  Future<void> abrirDetalhe(Finder item, String rota) async {
+    await tocarEm(item);
+    expect(router.state.uri.path, rota);
+    expect(find.textContaining('Não foi possível'), findsNothing);
+  }
+
+  /// Toda chamada das telas teve resposta do servidor simulado.
+  void conferirRotas() => expect(servidor.semRota, isEmpty);
+
   Future<void> abrirMenu() async {
     await tester.tap(find.byTooltip('Abrir menu de navegação'));
     await tester.pumpAndSettle();
@@ -130,99 +140,126 @@ const _telaDeLogin = 'Entrar no SafePlace';
 /// Registra os cenários no `main` de cada ponto de entrada.
 void registrarCenariosDeFumaca() {
   group('fumaça', () {
-    testWidgets('Gestor: login, uma ação por módulo e saída', (tester) async {
-      final app = await abrirAppDeFumaca(tester);
-      expect(find.text(_telaDeLogin), findsOneWidget);
+    for (final (perfil, email, nome, formato) in [
+      ('Gestor', emailGestor, 'Gestor Demonstração', 'PDF'),
+      ('Supervisor', emailSupervisor, 'Supervisor Demonstração', 'CSV'),
+    ]) {
+      testWidgets('$perfil: login, uma ação por módulo e saída', (
+        tester,
+      ) async {
+        final app = await abrirAppDeFumaca(tester);
+        expect(find.text(_telaDeLogin), findsOneWidget);
 
-      await app.entrar(emailGestor);
-      expect(find.textContaining('Gestor Demonstração'), findsWidgets);
+        await app.entrar(email);
+        expect(find.textContaining(nome), findsWidgets);
+        final gestor = perfil == 'Gestor';
 
-      await app.abrirMenu();
-      expect(app.noMenu('Alertas'), findsOneWidget);
-      expect(app.noMenu('Usuários'), findsOneWidget);
-      await app.tocarEm(app.noMenu('Ocorrências'));
-      expect(app.naBarra('Ocorrências'), findsOneWidget);
-      expect(find.text('Corte na mão ao operar a prensa'), findsOneWidget);
+        // Menu por perfil: alertas só do Gestor; "Usuários" vira "Colaboradores" para o Supervisor.
+        await app.abrirMenu();
+        expect(app.noMenu('Alertas'), gestor ? findsOneWidget : findsNothing);
+        expect(
+          app.noMenu(gestor ? 'Usuários' : 'Colaboradores'),
+          findsOneWidget,
+        );
 
-      await app.irPara('/epis');
-      expect(find.text('Cinto paraquedista'), findsOneWidget);
+        // Ocorrências: abre o detalhe pela lista.
+        await app.tocarEm(app.noMenu('Ocorrências'));
+        await app.abrirDetalhe(
+          find.text('Corte na mão ao operar a prensa'),
+          '/ocorrencias/7',
+        );
+        expect(find.textContaining('CAT-2026-0007'), findsWidgets);
 
-      await app.irPara('/emprestimos');
-      expect(find.textContaining('Luva de Vaqueta'), findsWidgets);
+        // EPIs: abre o detalhe do EPI.
+        await app.irPara('/epis');
+        await app.abrirDetalhe(find.text('Cinto paraquedista'), '/epis/5');
 
-      await app.irPara('/usuarios');
-      expect(find.widgetWithText(Tab, 'Supervisores'), findsOneWidget);
-      expect(find.text('Joana Ribeiro'), findsOneWidget);
+        // Empréstimos: registra a devolução de um EPI.
+        await app.irPara('/emprestimos');
+        await app.tocarEm(find.text('Devolver').first);
+        await app.tocarEm(find.text('Apto para uso'));
+        await app.tocarEm(
+          find.widgetWithText(FilledButton, 'Confirmar devolução'),
+        );
+        expect(
+          app.servidor.recebidas,
+          contains('POST /emprestimos/1/devolucao'),
+        );
+        expect(find.textContaining('voltou ao saldo disponível'), findsWidgets);
 
-      await app.irPara('/areas-risco');
-      expect(find.textContaining('Caldeiraria'), findsWidgets);
+        // Usuários: busca colaboradores por nome no servidor.
+        await app.irPara('/usuarios');
+        if (gestor) {
+          expect(find.widgetWithText(Tab, 'Supervisores'), findsOneWidget);
+          await app.tocarEm(find.widgetWithText(Tab, 'Colaboradores'));
+        } else {
+          expect(find.widgetWithText(Tab, 'Supervisores'), findsNothing);
+        }
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Nome'),
+          'ana',
+        );
+        await app.tocarEm(find.text('Buscar'));
+        expect(find.text('Ana Souza'), findsOneWidget);
+        expect(find.text('João da Silva'), findsNothing);
 
-      await app.irPara('/tarefas');
-      expect(
-        find.text('Solda em altura na estrutura metálica'),
-        findsOneWidget,
-      );
+        // Áreas de risco: abre o detalhe da área.
+        await app.irPara('/areas-risco');
+        await app.abrirDetalhe(
+          find.textContaining('Caldeiraria').first,
+          '/areas-risco/3',
+        );
 
-      await app.irPara('/capacitacoes');
-      expect(find.text('João da Silva'), findsOneWidget);
-      expect(app.botao('Novo registro').onPressed, isNotNull);
+        // Tarefas: abre o detalhe da tarefa.
+        await app.irPara('/tarefas');
+        await app.abrirDetalhe(
+          find.text('Solda em altura na estrutura metálica'),
+          '/tarefas/1',
+        );
 
-      await app.irPara('/relatorios');
-      await app.tocarEm(find.text('Pré-visualizar'));
-      expect(find.text('Relatório de acidentes e incidentes'), findsOneWidget);
-      await app.tocarEm(find.text('Baixar PDF'));
-      expect(app.arquivos.compartilhados.single.caminho, endsWith('.pdf'));
-      expect(
-        find.text('Relatório baixado: $nomeDoArquivoDeFumaca.'),
-        findsOneWidget,
-      );
+        // Capacitações: cadastros só do Gestor; abre as capacitações de um colaborador.
+        await app.irPara('/capacitacoes');
+        if (gestor) {
+          expect(app.botao('Novo registro').onPressed, isNotNull);
+        } else {
+          expect(find.text('Novo registro'), findsNothing);
+        }
+        await app.abrirDetalhe(find.text('João da Silva'), '/capacitacoes/10');
+        expect(find.textContaining('NR-35 Trabalho em Altura'), findsWidgets);
 
-      await app.irPara('/perfil');
-      expect(find.textContaining('Gestor Demo'), findsWidgets);
+        // Relatórios: pré-visualiza, baixa e abre o arquivo.
+        await app.irPara('/relatorios');
+        await app.tocarEm(find.text('Pré-visualizar'));
+        await app.rolarAte(find.text('Relatório de acidentes e incidentes'));
+        await app.irPara('/relatorios');
+        await app.tocarEm(find.text('Baixar $formato'));
+        expect(
+          app.servidor.recebidas,
+          contains('GET /relatorios/acidentes/arquivo'),
+        );
+        expect(app.arquivos.abertos, hasLength(1));
+        expect(
+          find.text('Relatório baixado: $nomeDoArquivoDeFumaca.'),
+          findsOneWidget,
+        );
 
-      await app.tocarEm(find.text('Sair'));
-      await app.tocarEm(find.widgetWithText(FilledButton, 'Sair'));
-      expect(find.text(_telaDeLogin), findsOneWidget);
-    });
+        // Perfil: dados da conta e ações recentes.
+        await app.irPara('/perfil');
+        expect(find.text('Meu perfil'), findsWidgets);
+        expect(find.textContaining('Não foi possível'), findsNothing);
 
-    testWidgets('Supervisor: login, consultas e ações do Gestor escondidas', (
-      tester,
-    ) async {
-      final app = await abrirAppDeFumaca(tester);
-      await app.entrar(emailSupervisor);
-      expect(find.textContaining('Supervisor Demonstração'), findsWidgets);
+        // Rota só do Gestor aberta pelo endereço volta ao início.
+        if (!gestor) {
+          await app.irPara('/alertas');
+          expect(app.router.state.matchedLocation, '/');
+        }
 
-      await app.abrirMenu();
-      expect(app.noMenu('Alertas'), findsNothing);
-      expect(app.noMenu('Colaboradores'), findsOneWidget);
-      await app.tocarEm(app.noMenu('Colaboradores'));
-      expect(find.widgetWithText(Tab, 'Supervisores'), findsNothing);
-      expect(find.text('João da Silva'), findsOneWidget);
-
-      await app.irPara('/ocorrencias');
-      expect(find.text('Corte na mão ao operar a prensa'), findsOneWidget);
-
-      await app.irPara('/epis');
-      expect(find.text('Cinto paraquedista'), findsOneWidget);
-
-      await app.irPara('/tarefas');
-      expect(
-        find.text('Solda em altura na estrutura metálica'),
-        findsOneWidget,
-      );
-
-      await app.irPara('/capacitacoes');
-      expect(find.text('João da Silva'), findsOneWidget);
-      expect(find.text('Novo registro'), findsNothing);
-
-      await app.irPara('/relatorios');
-      await app.tocarEm(find.text('Baixar CSV'));
-      expect(app.arquivos.compartilhados, hasLength(1));
-
-      // Rota só do Gestor aberta pelo endereço volta ao início.
-      await app.irPara('/alertas');
-      expect(app.router.state.matchedLocation, '/');
-    });
+        await app.tocarEm(find.text('Sair'));
+        await app.tocarEm(find.widgetWithText(FilledButton, 'Sair'));
+        expect(find.text(_telaDeLogin), findsOneWidget);
+        app.conferirRotas();
+      });
+    }
 
     testWidgets('401: senha errada no login e sessão expirada', (tester) async {
       final app = await abrirAppDeFumaca(tester);
@@ -268,6 +305,7 @@ void registrarCenariosDeFumaca() {
         findsOneWidget,
       );
       expect(app.servidor.recebidas, contains('POST /usuarios/colaboradores'));
+      app.conferirRotas();
     });
 
     testWidgets('422: alocação bloqueada lista os motivos (Gestor)', (
@@ -293,6 +331,7 @@ void registrarCenariosDeFumaca() {
       for (final motivo in motivosDoBloqueio) {
         expect(find.text(motivo), findsOneWidget);
       }
+      app.conferirRotas();
     });
 
     for (final (perfil, email) in [
@@ -320,17 +359,16 @@ void registrarCenariosDeFumaca() {
 
           await app.irPara('/relatorios');
           await app.tocarEm(find.text('Pré-visualizar'));
-          expect(
-            find.text('Modo offline: exibindo dados locais'),
-            findsOneWidget,
-          );
-          expect(
-            find.text('Relatório de acidentes e incidentes'),
-            findsOneWidget,
-          );
           expect(app.botao('Baixar PDF').onPressed, isNull);
           expect(app.botao('Baixar CSV').onPressed, isNull);
+          expect(
+            find.text('Download indisponível sem conexão'),
+            findsOneWidget,
+          );
+          await app.rolarAte(find.text('Modo offline: exibindo dados locais'));
+          await app.rolarAte(find.text('Relatório de acidentes e incidentes'));
           expect(app.arquivos.salvos, isEmpty);
+          app.conferirRotas();
         },
       );
     }

@@ -19,7 +19,7 @@ import '../features/areas_risco/apoio_areas_risco.dart'
 import '../features/capacitacoes/apoio_capacitacoes.dart'
     show responderCapacitacoes;
 import '../features/emprestimos/apoio_emprestimos.dart'
-    show emprestimoExemploJson;
+    show devolucaoExemploJson, emprestimoExemploJson;
 import '../features/ocorrencias/apoio_ocorrencias.dart'
     show responderOcorrencias;
 import '../features/relatorios/apoio_relatorios.dart'
@@ -27,7 +27,15 @@ import '../features/relatorios/apoio_relatorios.dart'
 import '../features/tarefas/apoio_tarefas.dart'
     show cintoJson, luvaJson, responderTarefas;
 import '../features/usuarios/apoio_usuarios.dart'
-    show Requisicao, cpfJoao, gestorJson, responderPadrao, supervisorJson;
+    show
+        Requisicao,
+        anaJson,
+        brunoInativoJson,
+        cpfJoao,
+        gestorJson,
+        joaoJson,
+        responderPadrao,
+        supervisorJson;
 
 const senhaDemonstracao = 'Senha@123';
 const emailGestor = 'gestor.demo@safeplace.com';
@@ -83,6 +91,10 @@ class ServidorDeFumaca implements HttpClientAdapter {
   /// Requisições recebidas, com método e caminho (`GET /epis`).
   final List<String> recebidas = [];
 
+  /// Requisições que o servidor não sabe responder (404 de rota). A suíte exige a lista vazia: uma
+  /// tela que chamou algo inesperado apareceria com erro e o cenário passaria sem perceber.
+  final List<String> semRota = [];
+
   final Map<String, Perfil> _tokens = {};
   final Set<String> _revogados = {};
   var _emitidos = 0;
@@ -108,6 +120,9 @@ class ServidorDeFumaca implements HttpClientAdapter {
       // Os respondedores dos módulos sinalizam erros como o ApiClient.
       return _resposta(falha.status ?? 500, falha.corpo);
     } on UnimplementedError {
+      semRota.add(
+        '${options.method} ${options.path} ${options.queryParameters}',
+      );
       return _resposta(
         404,
         _Erro(404, 'Rota sem resposta: ${options.path}').corpo,
@@ -150,8 +165,16 @@ class ServidorDeFumaca implements HttpClientAdapter {
       ('GET', '/usuarios/me') =>
         perfil == Perfil.gestorSeguranca ? gestorJson : supervisorJson,
       ('POST', '/usuarios/colaboradores') => _cadastrarColaborador(r.corpo),
+      ('GET', '/usuarios/colaboradores') => _colaboradores(r.consulta),
       ('GET', '/epis') => [cintoJson, luvaJson],
+      ('GET', '/epis/5') => cintoJson,
+      ('GET', '/epis/5/movimentacoes' || '/epis/5/manutencoes') => <Object?>[],
       ('GET', '/emprestimos') => [emprestimoExemploJson],
+      ('POST', '/emprestimos/1/devolucao') => {
+        ...devolucaoExemploJson,
+        'estadoDevolucao': (r.corpo as Map?)?['estado'],
+      },
+      ('GET', '/ocorrencias/7/planos-acao') => <Object?>[],
       ('GET', '/emprestimos/epis-disponiveis') => [luvaJson],
       ('GET', '/tarefas/1/alocacoes') => <Object?>[],
       ('GET', '/tarefas/1/aptidao/10') => {
@@ -177,6 +200,15 @@ class ServidorDeFumaca implements HttpClientAdapter {
       (_, final c) when c.startsWith('/tarefas') => responderTarefas(r),
       _ => responderPadrao(r),
     };
+  }
+
+  /// Busca de colaboradores por parte do nome, como o backend.
+  List<Object?> _colaboradores(Map<String, Object?>? consulta) {
+    final nome = '${consulta?['nome'] ?? ''}'.toLowerCase();
+    return [
+      for (final c in [anaJson, brunoInativoJson, joaoJson])
+        if ('${c['nome']}'.toLowerCase().contains(nome)) c,
+    ];
   }
 
   Object? _login(Object? corpo) {
