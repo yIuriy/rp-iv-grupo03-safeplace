@@ -13,6 +13,7 @@ import '../features/emprestimos/presentation/emprestimos_page.dart';
 import '../features/epis/presentation/epi_detalhe_page.dart';
 import '../features/epis/presentation/epis_page.dart';
 import '../features/inicio/presentation/inicio_page.dart';
+import '../features/notificacoes/presentation/alertas_page.dart';
 import '../features/ocorrencias/presentation/ocorrencia_detalhe_page.dart';
 import '../features/ocorrencias/presentation/ocorrencias_page.dart';
 import '../features/relatorios/presentation/relatorios_page.dart';
@@ -34,6 +35,7 @@ abstract final class Rotas {
   static const emprestimos = '/emprestimos';
   static const areasRisco = '/areas-risco';
   static const tarefas = '/tarefas';
+  static const alertas = '/alertas';
   static const capacitacoes = '/capacitacoes';
   static const relatorios = '/relatorios';
   static const usuarios = '/usuarios';
@@ -89,6 +91,11 @@ Widget _telaDo(ItemMenu item, BuildContext context) {
     Rotas.ocorrencias => const OcorrenciasPage(),
     Rotas.areasRisco => const AreasRiscoPage(),
     Rotas.tarefas => const TarefasPage(),
+    Rotas.alertas => AlertasPage(
+      aoAbrirOcorrencia: (id) => context.go('${Rotas.ocorrencias}/$id'),
+      aoAbrirOcorrencias: () => context.go(Rotas.ocorrencias),
+      aoAbrirEpi: (id) => context.go('${Rotas.epis}/$id'),
+    ),
     Rotas.capacitacoes => const CapacitacoesPage(),
     Rotas.relatorios => const RelatoriosPage(),
     Rotas.usuarios => const UsuariosPage(),
