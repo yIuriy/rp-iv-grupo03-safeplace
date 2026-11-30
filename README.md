@@ -19,6 +19,8 @@
   <a href="frontend/package.json"><img src="https://img.shields.io/badge/React-19-174B3F?style=for-the-badge&amp;logo=react&amp;logoColor=white&amp;labelColor=243D35" alt="React 19"></a>
   <a href="frontend/package.json"><img src="https://img.shields.io/badge/TypeScript-6-174B3F?style=for-the-badge&amp;logo=typescript&amp;logoColor=white&amp;labelColor=243D35" alt="TypeScript 6"></a>
   <a href="frontend/package.json"><img src="https://img.shields.io/badge/Vite-8-174B3F?style=for-the-badge&amp;logo=vite&amp;logoColor=white&amp;labelColor=243D35" alt="Vite 8"></a>
+  <br>
+  <a href="https://github.com/yIuriy/rp-iv-grupo03-safeplace/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/yIuriy/rp-iv-grupo03-safeplace/ci.yml?branch=dev&amp;style=for-the-badge&amp;label=CI&amp;labelColor=243D35" alt="CI"></a>
 </p>
 
 <p align="center">
@@ -195,6 +197,18 @@ A suíte é dividida em dois grupos. Os testes de domínio, casos de uso e contr
 A forma 1 funciona com o Docker 29, que exige a API 1.44 ou superior, a partir do Testcontainers 1.21.4. Versões anteriores não alcançam o daemon e ignoram os 131 testes de integração.
 
 Use `-Dsafeplace.test.datasource.username` e `-Dsafeplace.test.datasource.password` se as credenciais forem diferentes de `safeplace`. O banco indicado recebe as migrações; os testes rodam em transações com rollback e não deixam dados. O relatório de cobertura fica em `backend/target/site/jacoco/index.html` e o empacotamento gera `backend/target/backend-0.0.1-SNAPSHOT.jar`.
+
+### Integração contínua
+
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em todo PR e push para `dev` e `main`, com três jobs em paralelo:
+
+| Job | O que valida |
+|---|---|
+| Backend | `./mvnw clean verify` com Testcontainers (JDK 21) e piso de cobertura do JaCoCo (92% de linhas, 74% de ramos) |
+| Frontend | `npm ci`, `npm run lint`, `npm run build` e os testes Playwright (Chromium) |
+| Mobile | `flutter analyze` e `flutter test`, incluindo a fumaça de `mobile/test/fumaca` |
+
+No CI, `SAFEPLACE_TEST_DATASOURCE_EXIGIR=true` faz a falta de banco **derrubar** a suíte, em vez de ignorar os testes de integração. Use a mesma variável localmente para garantir que eles rodaram. O piso de cobertura também vale no hook de pre-push: sem Docker, os testes de integração são ignorados e a cobertura cai abaixo do piso, então aponte para um PostgreSQL com a forma 2 acima. O relatório de cobertura de cada execução fica nos artefatos do job.
 
 ## Documentação
 

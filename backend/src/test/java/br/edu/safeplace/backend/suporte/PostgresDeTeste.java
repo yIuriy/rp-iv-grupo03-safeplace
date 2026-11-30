@@ -23,6 +23,7 @@ public final class PostgresDeTeste {
     private static final String PROPRIEDADE_URL = "safeplace.test.datasource.url";
     private static final String PROPRIEDADE_USUARIO = "safeplace.test.datasource.username";
     private static final String PROPRIEDADE_SENHA = "safeplace.test.datasource.password";
+    private static final String PROPRIEDADE_EXIGIR = "safeplace.test.datasource.exigir";
 
     private static final String IMAGEM = "postgres:16";
 
@@ -31,8 +32,19 @@ public final class PostgresDeTeste {
     private PostgresDeTeste() {
     }
 
+    /**
+     * Com {@code -Dsafeplace.test.datasource.exigir=true} (ou {@code SAFEPLACE_TEST_DATASOURCE_EXIGIR}),
+     * a falta de banco derruba a suíte em vez de ignorar os testes: na integração contínua, uma
+     * execução verde precisa ter passado pelos testes de integração.
+     */
     public static boolean disponivel() {
-        return urlExterna() != null || dockerDisponivel();
+        boolean disponivel = urlExterna() != null || dockerDisponivel();
+        if (!disponivel && Boolean.parseBoolean(valor(PROPRIEDADE_EXIGIR, "false"))) {
+            throw new IllegalStateException(
+                    "Banco de teste exigido (" + PROPRIEDADE_EXIGIR + "=true), mas não há Docker nem "
+                            + PROPRIEDADE_URL + " configurado.");
+        }
+        return disponivel;
     }
 
     /**
