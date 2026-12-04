@@ -24,6 +24,10 @@ async function simularTarefas(page: Page, opcoes: { criacao?: unknown; classific
   const chamadas: Chamada[] = []
   let tarefas = [tarefa1, tarefa2]
 
+  // O formulário de cadastro/edição de tarefa também consulta áreas de risco e setores físicos (#246).
+  await page.route('**/api/areas-risco', route => route.fulfill({ json: [] }))
+  await page.route('**/api/setores', route => route.fulfill({ json: [] }))
+
   await page.route('**/api/tarefas', route => {
     const req = route.request()
     if (req.method() === 'GET') {
@@ -261,5 +265,80 @@ test.describe('Módulo Classificação de Tarefas (RF06, UC11, RNF11)', () => {
 
     const tabela = page.getByRole('table', { name: 'Matriz de tarefas e classificação de periculosidade' })
     await expect(tabela.getByText('Responsável não registrado')).toBeVisible()
+  })
+
+  test('RF12: Gestor carrega EPIs já vinculados, filtra por classificação, atualiza vínculo e vê erro da API', async ({ page }) => {
+    await iniciarSessao(page, gestora)
+    const chamadas = await simularTarefas(page)
+    const capacete = {
+      id: 5, nome: 'Capacete classe B', numeroCa: '12345', quantidade: 10, estoqueMinimo: 5, estoqueCritico: false,
+      status: 'DISPONIVEL', dataValidadeCa: '2027-12-31', vidaUtilDias: 365, descricao: null,
+      classificacao: 'PROTECAO_DE_CABECA', localizacao: 'Almoxarifado A',
+    }
+    const luva = {
+      id: 6, nome: 'Luva isolante', numeroCa: '54321', quantidade: 8, estoqueMinimo: 2, estoqueCritico: false,
+      status: 'DISPONIVEL', dataValidadeCa: '2027-12-31', vidaUtilDias: 180, descricao: null,
+      classificacao: 'PROTECAO_DE_MEMBROS_SUPERIORES', localizacao: 'Almoxarifado A',
+    }
+    let falharProximoPut = true
+    let vinculados = [capacete]
+
+    await page.route('**/api/epis', route => route.fulfill({ json: [capacete, luva] }))
+    await page.route('**/api/tarefas/1/epis', route => {
+      const req = route.request()
+      if (req.method() === 'GET') return route.fulfill({ json: vinculados })
+      chamadas.push({ method: req.method(), url: req.url(), body: req.postDataJSON() })
+      if (falharProximoPut) {
+        falharProximoPut = false
+        return route.fulfill({ status: 400, json: { message: 'EPI descartado não pode ser vinculado.' } })
+      }
+      const body = req.postDataJSON() as { epiIds: number[] }
+      vinculados = [capacete, luva].filter(e => body.epiIds.includes(e.id))
+      return route.fulfill({ json: { ...tarefa1, episIds: body.epiIds } })
+    })
+    await page.route('**/api/tarefas/1/exigencias', route =>
+      route.fulfill({
+        json: {
+          tarefaId: 1,
+          descricao: tarefa1.descricao,
+          nivelPerigo: tarefa1.nivelPerigo,
+          classificada: true,
+          capacitacoes: [],
+          episObrigatorios: vinculados.map(e => ({ id: e.id, nome: e.nome, numeroCa: e.numeroCa, status: e.status })),
+        },
+      })
+    )
+
+    await page.goto('/tarefas')
+    const tabela = page.getByRole('table', { name: 'Matriz de tarefas e classificação de periculosidade' })
+    await tabela.getByRole('button', { name: 'Vincular EPIs à tarefa: Corte a quente e oxicorte de tubulação' }).click()
+
+    const dialogo = page.getByRole('dialog', { name: 'Vincular EPIs obrigatórios' })
+    await expect(dialogo.getByLabel(/Capacete classe B/)).toBeChecked()
+    await expect(dialogo.getByLabel(/Luva isolante/)).not.toBeChecked()
+
+    // Filtra por classificação e adiciona o segundo EPI
+    await dialogo.getByLabel('Filtrar por classificação do EPI').selectOption('PROTECAO_DE_MEMBROS_SUPERIORES')
+    await expect(dialogo.getByLabel(/Capacete classe B/)).toHaveCount(0)
+    await dialogo.getByLabel(/Luva isolante/).check()
+    await expect(dialogo.getByText('2 EPIs selecionados no total (1 visível)')).toBeVisible()
+
+    // Primeira tentativa recebe erro 400 da API e mantém diálogo aberto com a seleção
+    await dialogo.getByRole('button', { name: 'Salvar EPIs' }).click()
+    await expect(dialogo.getByRole('alert')).toContainText('EPI descartado não pode ser vinculado.')
+    await expect(dialogo).toBeVisible()
+
+    // Segunda tentativa conclui com sucesso
+    await dialogo.getByRole('button', { name: 'Salvar EPIs' }).click()
+    await expect(dialogo).not.toBeVisible()
+    await expect(page.getByText('EPIs da tarefa atualizados com sucesso (2 vinculados).')).toBeVisible()
+    expect(chamadas.at(-1)?.body).toEqual({ epiIds: [5, 6] })
+
+    // Abre Exigências da Atividade e valida os dois EPIs obrigatórios listados
+    await tabela.getByRole('button', { name: 'Ver exigências da tarefa: Corte a quente e oxicorte de tubulação' }).click()
+    const exigencias = page.getByRole('dialog', { name: 'Exigências da Atividade' })
+    await expect(exigencias.getByText('EPIs Obrigatórios (2)')).toBeVisible()
+    await expect(exigencias.getByRole('cell', { name: 'Capacete classe B' })).toBeVisible()
+    await expect(exigencias.getByRole('cell', { name: 'Luva isolante' })).toBeVisible()
   })
 })
