@@ -77,6 +77,11 @@ export type Opcoes = {
 
 export async function simularApi(page: Page, opcoes: Opcoes = {}) {
   const requisicoes: Requisicao[] = []
+  await page.route('**/api/usuarios/colaboradores**', route =>
+    route.fulfill({
+      json: resumos.map(r => ({ id: r.colaboradorId, nome: r.colaboradorNome, cpf: '12345678909', ativo: true })),
+    })
+  )
   await page.route(url => url.pathname.startsWith('/api/capacitacoes') || url.pathname.startsWith('/api/tarefas') || url.pathname === '/api/epis', route => {
     const request = route.request()
     const url = new URL(request.url())
