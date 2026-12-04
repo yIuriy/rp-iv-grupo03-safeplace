@@ -37,8 +37,8 @@ test('Gestor cadastra EPI e registra manutenção pela tela unificada', async ({
     return route.fulfill({ status: 201, json: novo })
   })
   let historico: object[] = []
-  await page.route('**/api/epis/1/manutencoes', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: historico })
+  await page.route('**/api/epis/*/manutencoes', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: route.request().url().includes('/epis/1/') ? historico : [] })
     const registrada = {
       id: 10, epiId: 1, dataManutencao: '2026-10-03T10:00:00', descricao: 'Inspeção',
       resultado: 'APROVADO', responsavelManutencao: 'Gestora Ana', statusAtualEpi: 'DISPONIVEL',

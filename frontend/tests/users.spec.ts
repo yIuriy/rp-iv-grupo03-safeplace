@@ -185,6 +185,8 @@ for (const [label, body] of [
     page.on('pageerror', error => errors.push(error.message))
     await iniciarSessao(page, gestora)
     await page.route('**/api/usuarios', route => route.fulfill({ contentType: 'application/json', body }))
+    await page.route('**/api/setores', route => route.fulfill({ json: [] }))
+    await page.route('**/api/usuarios/colaboradores**', route => route.fulfill({ json: [] }))
     await page.goto('/usuarios')
     await expect(page.getByRole('alert')).toContainText('Não foi possível carregar os supervisores.')
     await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible()

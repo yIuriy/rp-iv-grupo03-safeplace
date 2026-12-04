@@ -8,6 +8,7 @@ const respostaLogin = { token: gestora.token, tipo: 'Bearer', email: gestora.ema
 
 test('redirects anonymous visitors to the login page and returns them to the requested screen', async ({ page }) => {
   const chamadas = await simularListagens(page)
+  await page.route('**/api/setores', route => route.fulfill({ json: [] }))
   let corpoEnviado: unknown
   await page.route('**/api/auth/login', route => {
     corpoEnviado = route.request().postDataJSON()
@@ -83,6 +84,9 @@ test('requires e-mail and password before calling the API', async ({ page }) => 
 
 test('ends the session and explains it when the API rejects the stored token', async ({ page }) => {
   await iniciarSessao(page)
+  await page.route('**/api/usuarios/colaboradores**', route => route.fulfill({
+    status: 401, json: { status: 401, error: 'Não Autorizado', message: 'Acesso não autenticado. Forneça um token JWT válido.' },
+  }))
   await page.route('**/api/usuarios', route => route.fulfill({
     status: 401, json: { status: 401, error: 'Não Autorizado', message: 'Acesso não autenticado. Forneça um token JWT válido.' },
   }))

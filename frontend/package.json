@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "playwright test",
+    "test:e2e": "playwright test -c playwright.e2e.config.ts",
     "test:ui": "playwright test --ui"
   },
   "dependencies": {

@@ -94,3 +94,50 @@ jobs:
       - run: flutter analyze
       # Inclui a fumaça de test/fumaca (dois perfis, um fluxo por módulo).
       - run: flutter test
+
+  e2e-real:
+    name: E2E real (Docker Compose + Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Criar .env e subir pilha Docker Compose
+        run: |
+          printf 'JWT_SECRET=chave-secreta-ci-safeplace-com-mais-de-32-caracteres-2026\n' > .env
+          docker compose up -d --build
+      - name: Aguardar backend e frontend responderem
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8080/v3/api-docs >/dev/null 2>&1 && curl -fsS http://localhost:5173 >/dev/null 2>&1; then
+              echo "Backend e frontend prontos."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Timeout aguardando a pilha subir."
+          docker compose logs --tail=200
+          exit 1
+      - name: Instalar Playwright e executar suíte E2E real
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Logs dos contêineres em caso de falha
+        if: failure()
+        run: docker compose logs --tail=200
+      - name: Rastros do Playwright E2E
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-playwright-e2e-real
+          path: frontend/test-results
+          if-no-files-found: ignore
+      - name: Derrubar pilha Docker Compose
+        if: always()
+        run: docker compose down -v

@@ -211,6 +211,33 @@ npm run preview
 
 Use o endereço exibido no terminal, normalmente [http://localhost:4173](http://localhost:4173). O comando serve para conferir o build localmente. O Dockerfile atual executa o servidor de desenvolvimento do Vite.
 
+## Testes E2E contra o backend real (`e2e-real`)
+
+Além da suíte simulada (`npm test`), o repositório conta com uma suíte Playwright dedicada em `tests-e2e/` (`playwright.e2e.config.ts`) que executa sem `page.route`, falando diretamente com a pilha real do `docker-compose.yml` (PostgreSQL 16 + Backend Spring Boot + Frontend Vite com proxy `/api`).
+
+Ela exercita o fluxo principal de todos os módulos nos dois perfis (**Gestor de Segurança** e **Supervisor**) usando as contas de demonstração das migrações `V17`/`V18`/`V20`: login, usuários, áreas de risco, setores físicos e inspeções, EPIs e estoque, tarefas (classificação, histórico, vínculo de EPIs — RF12 e alocação com bloqueio 422 e liberação), capacitações, empréstimos e projeções, ocorrências e planos de ação, relatórios (pré-visualização e download CSV/PDF — RF18) e logout.
+
+### Como subir a pilha e rodar
+
+1. Na raiz do repositório, garanta o arquivo `.env` com `JWT_SECRET` (modelo em `.env.example`).
+2. Suba a pilha limpa (o `down -v` é opcional, usado para validar contra banco recém-criado com as migrações e usuários demo):
+
+   ```sh
+   docker compose down -v
+   docker compose up -d --build
+   ```
+
+3. Aguarde o backend (`http://localhost:8080/v3/api-docs`) e o frontend (`http://localhost:5173`) responderem.
+4. Em `frontend/`, execute a suíte real:
+
+   ```sh
+   npm ci
+   npx playwright install chromium
+   npm run test:e2e
+   ```
+
+Por padrão, `playwright.e2e.config.ts` usa `http://localhost:5173` (sobrescrevível por `E2E_BASE_URL`). Os registros criados durante o teste usam sufixo único e CPFs válidos gerados por execução, permitindo rodar a suíte tanto em um banco zerado quanto em execuções repetidas.
+
 ## Organização
 
 - `src/app/`: composição do layout, navegação e estilo das páginas da aplicação.
