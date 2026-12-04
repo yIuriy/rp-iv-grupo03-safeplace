@@ -47,6 +47,15 @@ async function simularApi(page: Page, opcoes: { erroArquivo?: string; semRegistr
     pedidos.push(url)
     if (url.pathname.endsWith('/arquivo')) {
       if (opcoes.erroArquivo) return route.fulfill({ status: 400, json: { message: opcoes.erroArquivo } })
+      const formato = url.searchParams.get('formato')
+      if (formato === 'PDF') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/pdf',
+          headers: { 'Content-Disposition': 'attachment; filename="relatorio-areas-risco-2025-01-01-a-2025-12-31.pdf"' },
+          body: '%PDF-1.4\n%SafePlace\n',
+        })
+      }
       return route.fulfill({
         status: 200,
         contentType: 'text/csv;charset=UTF-8',
@@ -144,9 +153,28 @@ test.describe('Relatórios estatísticos (RF18, US18, #299)', () => {
     await expect(alerta).toContainText('O período do relatório pode ter no máximo um ano.')
   })
 
+  test('Gestor baixa o relatório anual de áreas de risco em PDF', async ({ page }) => {
+    await iniciarSessao(page, gestora)
+    const pedidos = await simularApi(page)
+    await page.goto('/relatorios')
+
+    await page.getByLabel('Relatório', { exact: true }).selectOption('areas-risco')
+    await page.getByLabel('Período').selectOption('anual')
+    await page.getByLabel('Ano').fill('2025')
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Baixar PDF' }).click()
+
+    expect((await download).suggestedFilename()).toBe('relatorio-areas-risco-2025-01-01-a-2025-12-31.pdf')
+    await expect(page.getByText('Relatório baixado: relatorio-areas-risco-2025-01-01-a-2025-12-31.pdf.')).toBeVisible()
+    const pedido = pedidos.at(-1)!
+    expect(pedido.pathname).toBe('/api/relatorios/areas-risco/arquivo')
+    expect(Object.fromEntries(pedido.searchParams)).toEqual({ inicio: '2025-01-01', fim: '2025-12-31', formato: 'PDF' })
+  })
+
   test('Supervisor acessa Relatórios pelo menu', async ({ page }) => {
     await iniciarSessao(page, supervisor)
     await simularApi(page)
+    await page.route('**/api/usuarios/colaboradores**', route => route.fulfill({ json: [] }))
     await page.goto('/usuarios')
 
     await page.getByRole('link', { name: 'Relatórios' }).first().click()
