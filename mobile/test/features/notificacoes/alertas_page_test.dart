@@ -8,6 +8,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:safeplace/app/router.dart';
+import 'package:safeplace/core/api/erros.dart';
 import 'package:safeplace/features/notificacoes/presentation/componentes_notificacoes.dart';
 import 'package:safeplace/shared/offline/cache_offline.dart';
 
@@ -20,6 +21,7 @@ import '../usuarios/apoio_usuarios.dart'
         Requisicao,
         abrirApp,
         campo,
+        falhaComMensagem,
         gestorJson,
         servidorFora,
         sessaoSupervisor,
@@ -394,4 +396,251 @@ void main() {
       semantica.dispose();
     },
   );
+
+  testWidgets(
+    'menu do sino vazio exibe estado vazio, atualiza e navega para /alertas',
+    (tester) async {
+      api.responder = (r) => switch ((r.metodo, r.caminho)) {
+        ('GET', '/usuarios/me') => gestorJson,
+        ('GET', '/notificacoes') => <Object?>[],
+        ('GET', '/notificacoes/acoes') => <Object?>[],
+        ('GET', '/projecoes/alertas') => <Object?>[],
+        ('GET', '/projecoes') => <Object?>[],
+        _ => _responderPadrao(r),
+      };
+
+      final router = await abrirApp(
+        tester,
+        sessao: sessaoGestor,
+        api: api,
+        rota: '/',
+      );
+
+      final chamadasAntes = api.chamadas('GET', '/notificacoes').length;
+      await tester.tap(find.byTooltip('Notificações'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nenhuma notificação pendente'), findsOneWidget);
+      expect(find.text('Nenhuma notificação no momento'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Atualizar notificações'));
+      await tester.pumpAndSettle();
+      expect(
+        api.chamadas('GET', '/notificacoes').length,
+        greaterThan(chamadasAntes),
+      );
+
+      await tocar(tester, find.text('Ver todos em Alertas e Projeções'));
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/alertas');
+      expect(find.text('Nenhum novo relato pendente'), findsOneWidget);
+      expect(
+        find.text('Nenhum aviso de prazo ou reatribuição'),
+        findsOneWidget,
+      );
+
+      await tocar(tester, find.text('Projeções e EPIs'));
+      expect(find.text('Nenhum alerta de reposição'), findsOneWidget);
+      expect(find.text('Nenhuma projeção registrada'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'filtro de data de referência valida formato inválido e limpa para data atual',
+    (tester) async {
+      api.responder = (r) {
+        if (r.metodo == 'GET' &&
+            r.caminho == '/projecoes/alertas' &&
+            r.consulta?['dataReferencia'] == '2026-12-15') {
+          return [alertaCriticoJson];
+        }
+        return _responderPadrao(r);
+      };
+
+      await abrirApp(tester, sessao: sessaoGestor, api: api, rota: '/alertas');
+      await tocar(tester, find.text('Projeções e EPIs'));
+      expect(find.text('Protetor Auricular'), findsOneWidget);
+
+      final chamadasIniciais = api.chamadas('GET', '/projecoes/alertas').length;
+      await tester.enterText(
+        campo('Data de referência dos alertas'),
+        '31/02/2026',
+      );
+      await tocar(tester, find.text('Consultar data'));
+
+      expect(
+        api.chamadas('GET', '/projecoes/alertas').length,
+        chamadasIniciais,
+      );
+
+      await tester.enterText(
+        campo('Data de referência dos alertas'),
+        '15/12/2026',
+      );
+      await tocar(tester, find.text('Consultar data'));
+      expect(api.chamadas('GET', '/projecoes/alertas').last.consulta, {
+        'dataReferencia': '2026-12-15',
+      });
+      expect(find.text('Protetor Auricular'), findsNothing);
+
+      await tocar(tester, find.text('Usar data atual'));
+      expect(find.text('Protetor Auricular'), findsOneWidget);
+      expect(find.text('Usar data atual'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'erro do backend em /alertas (notificações) mostra avisos e recarrega ao tentar novamente',
+    (tester) async {
+      var falharOcorrencias = true;
+      var falharAcoes = true;
+      api.responder = (r) {
+        if (falharOcorrencias && r.caminho == '/notificacoes') {
+          throw falhaComMensagem(500, 'Falha ao consultar ocorrências.');
+        }
+        if (falharAcoes && r.caminho == '/notificacoes/acoes') {
+          throw falhaComMensagem(500, 'Falha ao consultar ações.');
+        }
+        return _responderPadrao(r);
+      };
+
+      await abrirApp(tester, sessao: sessaoGestor, api: api, rota: '/alertas');
+
+      expect(
+        find.text('Não foi possível carregar as notificações de ocorrências.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Não foi possível carregar os avisos das ações do plano.'),
+        findsOneWidget,
+      );
+
+      falharOcorrencias = false;
+      await tocar(tester, find.text('Tentar novamente').first);
+      expect(
+        find.text('Novo acidente registrado na Caldeira Principal.'),
+        findsOneWidget,
+      );
+
+      falharAcoes = false;
+      await tocar(tester, find.text('Tentar novamente').first);
+      expect(
+        find.text('Ação #12 da ocorrência #7 com prazo em 01/12/2026.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'erro do backend na análise de projeção e no histórico do EPI permite tentar novamente',
+    (tester) async {
+      var falharAnalise = true;
+      var falharHistorico = true;
+      api.responder = (r) {
+        if (falharAnalise &&
+            r.metodo == 'POST' &&
+            r.caminho == '/projecoes/analise') {
+          throw falhaComMensagem(400, 'Nenhum EPI ativo encontrado.');
+        }
+        if (falharHistorico &&
+            r.metodo == 'GET' &&
+            r.caminho == '/projecoes/epi/3') {
+          throw falhaComMensagem(500, 'Erro ao consultar histórico.');
+        }
+        return _responderPadrao(r);
+      };
+
+      await abrirApp(tester, sessao: sessaoGestor, api: api, rota: '/alertas');
+      await tocar(tester, find.text('Projeções e EPIs'));
+
+      await tocar(tester, find.text('Solicitar análise de projeção'));
+      expect(find.text('Análise não concluída'), findsOneWidget);
+      expect(find.text('Nenhum EPI ativo encontrado.'), findsOneWidget);
+
+      falharAnalise = false;
+      await tocar(tester, find.text('Tentar novamente'));
+      expect(find.text('Análise concluída'), findsOneWidget);
+
+      await tocar(
+        tester,
+        find.descendant(
+          of: find.widgetWithText(Card, 'Luva Isolante Classe 0').first,
+          matching: find.text('Histórico do EPI'),
+        ),
+      );
+      expect(
+        find.text('Não foi possível carregar o histórico de projeções.'),
+        findsOneWidget,
+      );
+
+      falharHistorico = false;
+      await tocar(tester, find.text('Tentar novamente'));
+      expect(find.text('Cálculo inicial.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'modo offline sem cache exibe falha de conexão e recarrega quando a rede volta',
+    (tester) async {
+      api.responder = servidorFora;
+
+      await abrirApp(tester, sessao: sessaoGestor, api: api, rota: '/alertas');
+
+      expect(
+        find.text('Não foi possível carregar as notificações de ocorrências.'),
+        findsOneWidget,
+      );
+      expect(find.text(mensagemSemConexao), findsWidgets);
+
+      await tocar(tester, find.text('Projeções e EPIs'));
+      expect(
+        find.text('Não foi possível carregar a lista de reposição.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Não foi possível carregar as projeções.'),
+        findsOneWidget,
+      );
+
+      api.responder = _responderPadrao;
+      await tocar(tester, find.text('Tentar novamente').first);
+      expect(find.text('Respirador PFF2'), findsOneWidget);
+    },
+  );
+
+  testWidgets('menu do sino offline exibe notificações salvas no cache local', (
+    tester,
+  ) async {
+    final cache = ArmazenamentoCacheEmMemoria();
+    final offline = CacheOffline(cache);
+    await offline.guardar(sessaoGestor.email, 'usuarios/me', gestorJson);
+    await offline.guardar(sessaoGestor.email, 'notificacoes.ocorrencias', [
+      notificacaoOcorrenciaJson,
+    ]);
+    await offline.guardar(
+      sessaoGestor.email,
+      'notificacoes.acoes',
+      <Object?>[],
+    );
+    api.responder = servidorFora;
+
+    await abrirApp(
+      tester,
+      sessao: sessaoGestor,
+      api: api,
+      rota: '/',
+      cache: cache,
+    );
+
+    final botaoSino = find.byTooltip('Notificações: 1 aviso pendente');
+    expect(botaoSino, findsOneWidget);
+
+    await tester.tap(botaoSino);
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 notificação registrada'), findsOneWidget);
+    expect(
+      find.text('Novo acidente registrado na Caldeira Principal.'),
+      findsOneWidget,
+    );
+  });
 }
