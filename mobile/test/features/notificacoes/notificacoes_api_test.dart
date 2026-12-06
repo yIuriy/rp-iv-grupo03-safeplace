@@ -1,6 +1,8 @@
 // Testes unitários de `NotificacoesApi` e `ProjecoesApi` (#322): rotas, parâmetros e mapeamento de erros.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safeplace/core/api/api_client.dart';
+import 'package:safeplace/core/api/erros.dart';
 import 'package:safeplace/features/notificacoes/data/notificacoes_api.dart';
 
 import '../usuarios/apoio_usuarios.dart';
@@ -140,6 +142,47 @@ void main() {
         descreverFalhaDeNotificacoes(erro403),
         'Somente o Gestor de Segurança pode consultar as notificações.',
       );
+      expect(
+        descreverFalhaDeProjecoes(erro403),
+        'Somente o Gestor de Segurança pode consultar as projeções de EPIs.',
+      );
+      expect(descreverFalhaDeAnalise(const FalhaApi()), mensagemSemConexao);
+      expect(
+        descreverFalhaDeNotificacoes(const FalhaApi()),
+        mensagemSemConexao,
+      );
+      expect(descreverFalhaDeProjecoes(const FalhaApi()), mensagemSemConexao);
     });
+
+    test(
+      'propaga erro 500 e falta de conexão nas consultas e análise',
+      () async {
+        final apiErro = ApiUsuariosFalsa(
+          (_) => throw falhaComMensagem(500, 'Erro no servidor'),
+        );
+        final apiOffline = ApiUsuariosFalsa(servidorFora);
+
+        await expectLater(
+          () => NotificacoesApi(apiErro).listarNotificacoesOcorrencia(),
+          throwsA(isA<FalhaApi>().having((e) => e.status, 'status', 500)),
+        );
+        await expectLater(
+          () => ProjecoesApi(apiErro).solicitarAnalise(),
+          throwsA(isA<FalhaApi>().having((e) => e.status, 'status', 500)),
+        );
+        await expectLater(
+          () => NotificacoesApi(apiOffline).listarNotificacoesAcao(),
+          throwsA(
+            isA<FalhaApi>().having((e) => e.semResposta, 'semResposta', isTrue),
+          ),
+        );
+        await expectLater(
+          () => ProjecoesApi(apiOffline).listarAlertas(),
+          throwsA(
+            isA<FalhaApi>().having((e) => e.semResposta, 'semResposta', isTrue),
+          ),
+        );
+      },
+    );
   });
 }

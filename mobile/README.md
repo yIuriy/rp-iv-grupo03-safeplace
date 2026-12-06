@@ -184,9 +184,38 @@ Os cenários ficam em `test/fumaca/cenarios_de_fumaca.dart`. Cada perfil faz log
 O app roda inteiro (router, casca, sessão, `DioApiClient` com o interceptador de 401, cache offline e telas); só a rede é trocada por `ServidorDeFumaca` (`test/fumaca/servidor_de_fumaca.dart`), um `HttpClientAdapter` que responde como o backend com os dados de exemplo dos testes de cada módulo. Assim a suíte é determinística e não grava nada no banco de desenvolvimento.
 
 ```bash
-flutter test test/fumaca                          # junto com a suíte, sem aparelho
-flutter test integration_test -d emulator-5554    # mesmos cenários no emulador ou celular (id de flutter devices)
+flutter test test/fumaca                                        # junto com a suíte, sem aparelho
+flutter test integration_test/fumaca_test.dart -d emulator-5554 # mesmos cenários simulados no emulador ou celular (id de flutter devices)
 ```
 
-Para conferir contra o backend real, rode o app (`flutter run`) com as contas de demonstração e siga os mesmos passos.
+### Integração real contra o backend (#349)
+
+`integration_test/integracao_real_test.dart` reaproveita os cenários de `test/fumaca/cenarios_de_fumaca.dart` contra o backend real (`PostgreSQL` + `Spring Boot`), usando as contas de demonstração da migração V17 (Gestor e Supervisor). No `setUpAll`, a suíte autentica na API real e cria uma massa própria com sufixo único por execução (suportando banco recém-criado e reexecuções) para validar todos os módulos nos dois perfis, além de 401, 409 (CPF duplicado) e 422 (alocação bloqueada). Sessão expirada forçada e queda simulada de rede continuam cobertas pelo `ServidorDeFumaca` em `integration_test/fumaca_test.dart`.
+
+1. **Subir a pilha (`docker-compose.yml`)** na raiz do repositório (com o `.env` da `JWT_SECRET` criado como manda o `README.md` da raiz):
+
+```bash
+docker compose up -d --build postgres backend
+```
+
+Aguarde o backend responder em `http://localhost:8080/v3/api-docs` (as migrações do Flyway, incluindo a V17 das contas de demonstração, rodam na subida).
+
+2. **Criar e iniciar o emulador Android** (preparação completa do SDK e licenças em `docs/flutter/configuracao-ambiente.md`):
+   - No Android Studio, abra **Device Manager > Create Virtual Device**, escolha um perfil Pixel com imagem `x86_64` (API 34 ou superior) e inicie o aparelho — ou inicie um AVD já criado com `flutter emulators` e `flutter emulators --launch <id-do-emulador>`.
+   - Confira o identificador do emulador conectado (por exemplo, `emulator-5554`):
+
+```bash
+flutter devices
+```
+
+3. **Executar a suíte de integração real** em `mobile/`:
+
+```bash
+flutter pub get
+flutter test integration_test/integracao_real_test.dart \
+  --dart-define=API_URL=http://10.0.2.2:8080/api \
+  -d emulator-5554
+```
+
+Para celular físico por USB, execute `adb reverse tcp:8080 tcp:8080` e troque `API_URL` para `http://localhost:8080/api` e `-d` pelo ID listado em `flutter devices`. Para zerar os dados gerados no banco local após os testes, derrube a pilha com `docker compose down -v`.
 
