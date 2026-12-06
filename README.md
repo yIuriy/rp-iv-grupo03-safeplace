@@ -8,7 +8,7 @@
 
 <p align="center">
   <strong>Registrar. Acompanhar. Agir.</strong><br>
-  Segurança do trabalho: ocorrências, EPIs e áreas de risco.
+  Ocorrências, EPIs e áreas de risco na web e no celular.
 </p>
 
 <p align="center">
@@ -18,220 +18,182 @@
   <br>
   <a href="frontend/package.json"><img src="https://img.shields.io/badge/React-19-174B3F?style=for-the-badge&amp;logo=react&amp;logoColor=white&amp;labelColor=243D35" alt="React 19"></a>
   <a href="frontend/package.json"><img src="https://img.shields.io/badge/TypeScript-6-174B3F?style=for-the-badge&amp;logo=typescript&amp;logoColor=white&amp;labelColor=243D35" alt="TypeScript 6"></a>
-  <a href="frontend/package.json"><img src="https://img.shields.io/badge/Vite-8-174B3F?style=for-the-badge&amp;logo=vite&amp;logoColor=white&amp;labelColor=243D35" alt="Vite 8"></a>
+  <a href="mobile/pubspec.yaml"><img src="https://img.shields.io/badge/Flutter-3.50-174B3F?style=for-the-badge&amp;logo=flutter&amp;logoColor=white&amp;labelColor=243D35" alt="Flutter 3.50"></a>
   <br>
   <a href="https://github.com/yIuriy/rp-iv-grupo03-safeplace/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/yIuriy/rp-iv-grupo03-safeplace/ci.yml?branch=dev&amp;style=for-the-badge&amp;label=CI&amp;labelColor=243D35" alt="CI"></a>
 </p>
 
 <p align="center">
-  <a href="#sobre-o-projeto">Sobre</a> ·
-  <a href="#tecnologias">Tecnologias</a> ·
-  <a href="#executar-com-docker-compose">Como executar</a> ·
-  <a href="frontend/design-system/README.md">Design system</a> ·
+  <a href="#o-que-o-safeplace-faz">Funcionalidades</a> ·
+  <a href="#arquitetura">Arquitetura</a> ·
+  <a href="#como-executar">Como executar</a> ·
+  <a href="#qualidade">Qualidade</a> ·
   <a href="#documentação">Documentação</a> ·
-  <a href="#membros-do-grupo">Equipe</a>
+  <a href="#equipe">Equipe</a>
 </p>
 
-## Sobre o projeto
+## O que o SafePlace faz
 
-O SafePlace é um projeto de sistema para apoiar a segurança do trabalho, com foco no registro e acompanhamento de acidentes e incidentes, no controle de Equipamentos de Proteção Individual (EPIs) e no mapeamento de áreas de risco. Seus usuários com acesso são o Gestor de Segurança e o Supervisor, com permissões conforme cada perfil.
+O SafePlace apoia a segurança do trabalho de uma empresa. Ele registra acidentes e incidentes, controla os Equipamentos de Proteção Individual (EPIs) e mapeia as áreas de risco. O mesmo backend atende a interface web e o app Android e iOS.
 
-O Gestor gerencia as contas dos supervisores. O Supervisor cadastra os colaboradores e registra os relatos comunicados por eles. O Colaborador permanece cadastrado para vínculo a ocorrências, capacitações e empréstimos de EPIs, sem conta, senha ou acesso ao sistema.
-
-Este repositório reúne o trabalho do Grupo 03 na disciplina de Resolução de Problemas IV, dando continuidade ao projeto elaborado em Análise e Projeto de Software (APS).
-
-## Tecnologias
-
-As tecnologias abaixo compõem a base do projeto. O que já está disponível está descrito em [Base implementada](#base-implementada).
-
-| Parte | Tecnologias | Uso no projeto |
+| Módulo | O que resolve | Requisitos |
 | --- | --- | --- |
-| Interface web | **React 19**, **TypeScript 6** e **Vite 8** | Interface e componentes reutilizáveis. Configuração em [package.json](frontend/package.json). |
-| API e regras de negócio | **Java 21** e **Spring Boot 4.1.1** | Serviços do backend e operações da API. Configuração em [pom.xml](backend/pom.xml). |
-| Persistência | **PostgreSQL 16**, **Spring Data JPA** e **Flyway** | Armazenamento dos dados e controle das alterações no banco. Veja a [configuração de conexão](backend/src/main/resources/application.yaml) e as [migrações](backend/src/main/resources/db/migration/). |
-| Ambiente de desenvolvimento | **Docker Compose** e **Maven Wrapper** | Execução dos serviços locais e compilação do backend. Veja o [Compose](docker-compose.yml) e os [comandos de desenvolvimento](#desenvolver-com-execução-local). |
-| Documentação da API | **Springdoc**, **OpenAPI** e **Swagger UI** | Contrato da API e consulta interativa às operações em `/docs`. |
-| Design e identidade visual | **Figma**, **SVG** e **CSS** | Logo, cores, tipografia e componentes do [design system](frontend/design-system/README.md). |
+| **Ocorrências** | Registro, triagem e acompanhamento de acidentes e incidentes, com planos de ação e avisos de prazo. | RF01, RF02, RF07, RF13, RF16 |
+| **EPIs** | Estoque, entradas e saídas, manutenção e previsão de substituição. | RF03, RF04, RF21 |
+| **Empréstimos** | Entrega e devolução de EPIs, atrasos e bloqueio de quem está sem a capacitação exigida. | RF11 |
+| **Áreas de risco** | Setores físicos, áreas com seus agentes de risco e inspeções. | RF05, RF09 |
+| **Tarefas** | Nível de periculosidade, alocação de colaboradores e EPIs obrigatórios. | RF06, RF10, RF12 |
+| **Capacitações** | Certificações e treinamentos com controle de vencimento. | RF10 |
+| **Relatórios** | Pré-visualização e download em CSV ou PDF. | RF18 |
+| **Usuários** | Contas de supervisores e cadastro de colaboradores. | RF23 |
 
-## Escopo inicial
+Três perfis aparecem no sistema, e só dois entram nele:
 
-O MVP, a versão inicial com as funcionalidades essenciais, prevê:
+| Perfil | Tem conta? | Papel |
+| --- | :---: | --- |
+| Gestor de Segurança | Sim | Gerencia supervisores, cadastros, alertas e relatórios. |
+| Supervisor | Sim | Cadastra colaboradores, registra os relatos deles e consulta os módulos. |
+| Colaborador | Não | Fica cadastrado para vínculo com ocorrências, capacitações e empréstimos. |
 
-- Registro e acompanhamento de acidentes e incidentes.
-- Identificação de acidentes relacionados a fatores humanos.
-- Classificação do nível de periculosidade das tarefas.
-- Definição e acompanhamento de planos de ação.
-- Controle de certificações e treinamentos obrigatórios.
-- Gestão do ciclo de vida e planejamento da substituição dos EPIs.
-- Controle de estoque, manutenção, empréstimos e devoluções de EPIs.
-- Cadastro, consulta e atualização de áreas de risco.
-- Gestão de supervisores com conta de acesso e de colaboradores sem conta, conforme RF23.
+## Arquitetura
 
-A documentação dos casos de uso também inclui funcionalidades previstas para versões posteriores. O recorte da versão inicial está definido na [Especificação do MVP e Arquitetura](docs/mvp/especificacao-mvp-arquitetura.md).
+O backend segue a **Arquitetura Hexagonal** (portas e adaptadores). As regras de negócio ficam no centro e não conhecem a web, o banco nem o celular. A interface web e o app Flutter são adaptadores de entrada que usam a mesma API REST em `/api`, com login por JWT (token assinado que identifica o usuário) e acesso por perfil.
 
-## Base implementada
+```mermaid
+flowchart LR
+  subgraph clientes["Clientes"]
+    web["Web<br/>React 19 + Vite 8"]
+    app["Mobile<br/>Flutter, Android e iOS"]
+  end
 
-O [backend](backend/) usa Java 21, Spring Boot 4.1.1, persistência JPA, migrações Flyway e PostgreSQL. A base atual oferece operações completas de ocorrências e planos de ação em `/api/ocorrencias` e `/api/planos-acao`, cadastro, movimentações e manutenção de EPIs em `/api/epis`, empréstimos e projeções em `/api/emprestimos` e `/api/projecoes`, capacitações em `/api/capacitacoes`, gestão de usuários em `/api/usuarios`, mapeamento de áreas de risco em `/api/areas-risco` e classificação de tarefas em `/api/tarefas`, além de autenticação JWT e controle de acesso RBAC (RNF03).
+  subgraph backend["Backend Spring Boot"]
+    entrada["Adaptadores de entrada<br/>controllers REST, JWT e perfis"]
+    aplicacao["Aplicação<br/>casos de uso e portas"]
+    dominio["Domínio<br/>entidades e regras"]
+    saida["Adaptadores de saída<br/>JPA, auditoria e relatórios"]
+  end
 
-O [frontend](frontend/README.md) usa React 19, TypeScript e Vite 8. A interface integra com a API o login, a gestão de usuários (supervisores e colaboradores), o controle de EPIs e estoque, empréstimos com painel de projeções do gestor, ocorrências e acompanhamento de planos de ação, áreas de risco, tarefas e capacitações, respeitando os perfis de acesso. O catálogo de componentes em `/design-system` continua disponível para referência.
+  banco[("PostgreSQL 16<br/>migrações Flyway")]
 
-## Executar com Docker Compose
+  web -- "REST /api + JWT" --> entrada
+  app -- "REST /api + JWT" --> entrada
+  entrada --> aplicacao
+  aplicacao --> dominio
+  aplicacao -- "portas de saída" --> saida
+  saida --> banco
 
-É necessário ter Docker com o plugin Compose e as portas 5432, 8080 e 5173 disponíveis. Execute os comandos a partir da raiz do repositório. O [Compose](docker-compose.yml) inicia banco, backend e frontend na mesma máquina; os servidores dos diagramas de implantação não são pré-requisito para o desenvolvimento local.
+  classDef cliente fill:#DDF2E7,stroke:#174B3F,color:#172B26
+  classDef nucleo fill:#174B3F,stroke:#102F29,color:#FFFFFF
+  classDef adaptador fill:#D7EB83,stroke:#174B3F,color:#172B26
+  classDef dados fill:#FFFFFF,stroke:#174B3F,color:#172B26
+  class web,app cliente
+  class aplicacao,dominio nucleo
+  class entrada,saida adaptador
+  class banco dados
+  style clientes fill:#F6F7F2,stroke:#174B3F,color:#172B26
+  style backend fill:#F6F7F2,stroke:#174B3F,color:#172B26
+```
 
-Antes do primeiro uso, crie o arquivo `.env` a partir do modelo. Ele guarda a `JWT_SECRET`, chave que assina os tokens de login, e fica fora do Git. Sem essa chave, o backend não sobe.
+| Parte | Pasta | Organização |
+| --- | --- | --- |
+| Backend | [`backend/`](backend/README.md) | `domain`, `application` (casos de uso e portas) e `adapters` (`in` para web, `out` para banco e serviços). |
+| Web | [`frontend/`](frontend/README.md) | Uma pasta por módulo em `src/features`, com componentes do [design system](frontend/design-system/README.md). |
+| Mobile | [`mobile/`](mobile/README.md) | Cada módulo em `lib/features` repete `domain`, `data` e `presentation`. Consultas funcionam offline com a última cópia salva. |
+
+Os detalhes estão na [especificação arquitetural](docs/arquitetura/especificacao-arquitetural.md) e nos [padrões de projeto](docs/arquitetura/padroes-de-projeto.md).
+
+## Como executar
+
+Precisa de Docker com o plugin Compose e das portas 5432, 8080 e 5173 livres. Na raiz do repositório, crie o `.env` e cole a saída do `openssl` depois de `JWT_SECRET=`. Essa chave assina os tokens de login e nunca vai para o Git.
 
 ```sh
 cp .env.example .env
 openssl rand -base64 32
 ```
 
-Cole a saída do `openssl` depois de `JWT_SECRET=` no `.env`. Cada pessoa usa a própria chave, e a chave nunca vai para o repositório.
-
-Inicie o banco:
+Suba o banco, espere a resposta `accepting connections` e depois suba as aplicações:
 
 ```sh
 docker compose up -d postgres
 docker compose exec postgres pg_isready -U safeplace -d safeplace
-```
-
-Quando a verificação informar `accepting connections`, inicie as aplicações:
-
-```sh
 docker compose up -d --build backend frontend
-docker compose ps
 ```
 
-O Compose atual declara a ordem dos serviços, mas não contém verificação de prontidão do banco. Se a API encerrar por falta de conexão durante a primeira inicialização, confira os logs e inicie o backend novamente após o banco aceitar conexões:
-
-```sh
-docker compose logs backend
-docker compose up -d backend
-```
-
-| Serviço | Endereço local | Como conferir |
-| --- | --- | --- |
-| Interface | [Tela de login](http://localhost:5173/login) | Deve apresentar o formulário de e-mail e senha. O [catálogo de componentes](http://localhost:5173/design-system) continua acessível sem login. |
-| Backend | [Estado da aplicação](http://localhost:8080/actuator/health) | A resposta deve conter `"status":"UP"`. |
-| API | [Documentação interativa](http://localhost:8080/docs) | Deve listar as operações completas de todos os módulos (13 controladores documentados com OpenAPI). |
-| Contrato da API | [OpenAPI](http://localhost:8080/v3/api-docs) | Deve retornar a descrição da API em JSON. |
-| Banco | `localhost:5432` | Banco `safeplace`, usuário `safeplace` e senha de desenvolvimento `safeplace`, conforme o Compose. |
-
-Para entrar na interface é preciso existir um Gestor de Segurança na tabela `usuarios`, conforme a carga inicial prevista na [especificação do MVP, seção 3.1](docs/mvp/especificacao-mvp-arquitetura.md#31-pessoas-cadastradas-fluxo-de-acesso-e-ausência-de-autocadastro). A migração [V17](backend/src/main/resources/db/migration/V17__inserir_usuarios_demonstracao.sql) cria contas locais de demonstração de Gestor, Supervisor e Colaborador; o primeiro comentário dessa migração informa a senha dos dois perfis com acesso. Os detalhes estão no [README do frontend](frontend/README.md#primeiro-acesso).
-
-Para encerrar os serviços mantendo os dados do volume do PostgreSQL:
-
-```sh
-docker compose down
-```
-
-## Desenvolver com execução local
-
-Para executar as aplicações fora dos contêineres, use JDK 21 e Node.js 22.12 ou superior com npm. O backend inclui o Maven Wrapper, que baixa a versão configurada do Maven na primeira execução; não é necessário instalar Maven separadamente. Mantenha o PostgreSQL iniciado e verificado conforme os comandos anteriores, sem iniciar os contêineres de backend e frontend.
-
-Em um terminal, a partir da raiz:
-
-```sh
-cd backend
-./mvnw spring-boot:run
-```
-
-No Windows, use `mvnw.cmd` no lugar de `./mvnw`. A conexão é configurada em [application.yaml](backend/src/main/resources/application.yaml):
-
-| Variável de ambiente | Padrão para execução local |
+| Serviço | Endereço |
 | --- | --- |
-| `DB_HOST` | `localhost` |
-| `DB_PORT` | `5432` |
-| `DB_NAME` | `safeplace` |
-| `DB_USER` | `safeplace` |
-| `DB_PASSWORD` | `safeplace` |
-| `JWT_SECRET` | Sem padrão. Obrigatória, com pelo menos 32 bytes. |
+| Interface web | [localhost:5173/login](http://localhost:5173/login) |
+| Documentação da API (Swagger) | [localhost:8080/docs](http://localhost:8080/docs) |
+| Estado do backend | [localhost:8080/actuator/health](http://localhost:8080/actuator/health) |
+| Banco | `localhost:5432`, banco, usuário e senha `safeplace` |
 
-Antes de `./mvnw spring-boot:run`, defina a `JWT_SECRET` no terminal, por exemplo com `export JWT_SECRET="$(openssl rand -base64 32)"`. Os testes usam uma chave própria, definida em [config/application.yaml](backend/src/test/resources/config/application.yaml).
+A migração [V17](backend/src/main/resources/db/migration/V17__inserir_usuarios_demonstracao.sql) cria as contas de demonstração do Gestor e do Supervisor, e o primeiro comentário dela traz a senha. Para rodar o app no emulador ou no celular, siga o [README do mobile](mobile/README.md#como-rodar). Para rodar o backend ou a web fora do contêiner, veja o [README do backend](backend/README.md) e o [README do frontend](frontend/README.md).
 
-Se usar outra instância de PostgreSQL, crie o banco e o usuário e defina essas variáveis antes de iniciar o backend. O Flyway aplica os arquivos de [migração](backend/src/main/resources/db/migration/) na inicialização; o JPA valida o esquema resultante.
+## Qualidade
 
-Em outro terminal, a partir da raiz:
-
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-Use o endereço exibido pelo Vite. A configuração da URL da API e os comandos de validação da interface estão no [README do frontend](frontend/README.md).
-
-Para testar e empacotar o backend, execute em `backend/`:
-
-```sh
-./mvnw test
-./mvnw package
-```
-
-### Configuração dos Git Hooks
-
-Após clonar o projeto, execute a partir da raiz:
-
-```sh
-./scripts/setup-git-hooks.sh
-```
-
-Antes de cada `git push`, o hook executará automaticamente no diretório `backend/`:
-
-```sh
-./mvnw clean verify
-```
-
-Se a compilação ou os testes falharem, o push será bloqueado. O hook não executa `docker build`.
-
-A suíte é dividida em dois grupos. Os testes de domínio, casos de uso e controladores rodam sempre, sem banco. Os testes de integração — que aplicam as migrações Flyway, validam o mapeamento JPA e exercitam a API com o servidor real — precisam de um PostgreSQL e são **ignorados** quando não encontram nenhum, em vez de falhar. Há duas formas de fornecê-lo:
-
-```sh
-# 1. Docker disponível: os testes sobem o PostgreSQL sozinhos, via Testcontainers.
-./mvnw test
-
-# 2. Sem Docker: aponte para um PostgreSQL já em execução.
-./mvnw test -Dsafeplace.test.datasource.url=jdbc:postgresql://localhost:5432/safeplace
-```
-
-A forma 1 funciona com o Docker 29, que exige a API 1.44 ou superior, a partir do Testcontainers 1.21.4. Versões anteriores não alcançam o daemon e ignoram os 131 testes de integração.
-
-Use `-Dsafeplace.test.datasource.username` e `-Dsafeplace.test.datasource.password` se as credenciais forem diferentes de `safeplace`. O banco indicado recebe as migrações; os testes rodam em transações com rollback e não deixam dados. O relatório de cobertura fica em `backend/target/site/jacoco/index.html` e o empacotamento gera `backend/target/backend-0.0.1-SNAPSHOT.jar`.
-
-### Integração contínua
-
-O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em todo PR e push para `dev` e `main`, com três jobs em paralelo:
+O [CI](.github/workflows/ci.yml) roda em todo PR e push para `dev` e `main`:
 
 | Job | O que valida |
-|---|---|
-| Backend | `./mvnw clean verify` com Testcontainers (JDK 21) e piso de cobertura do JaCoCo (92% de linhas, 74% de ramos) |
-| Frontend | `npm ci`, `npm run lint`, `npm run build` e os testes Playwright (Chromium) |
-| Mobile | `flutter analyze` e `flutter test`, incluindo a fumaça de `mobile/test/fumaca` |
+| --- | --- |
+| Backend | `./mvnw clean verify` com PostgreSQL real e piso de cobertura de 92% de linhas e 74% de ramos. |
+| Frontend | Lint, build e testes Playwright com a API simulada. |
+| Mobile | `flutter analyze` e `flutter test`, incluindo a suíte de fumaça. |
+| E2E real | A pilha inteira do Docker Compose percorrida pelo Playwright com os dois perfis. |
 
-No CI, `SAFEPLACE_TEST_DATASOURCE_EXIGIR=true` faz a falta de banco **derrubar** a suíte, em vez de ignorar os testes de integração. Use a mesma variável localmente para garantir que eles rodaram. O piso de cobertura também vale no hook de pre-push: sem Docker, os testes de integração são ignorados e a cobertura cai abaixo do piso, então aponte para um PostgreSQL com a forma 2 acima. O relatório de cobertura de cada execução fica nos artefatos do job.
+Depois de clonar, rode `./scripts/setup-git-hooks.sh` para que o push só saia com o backend e o mobile verdes.
 
 ## Documentação
 
-- [Design system e biblioteca de componentes](frontend/design-system/README.md)
-- [Identidade visual e arquivos de design](frontend/design/README.md)
-- [Requisitos funcionais](docs/requisitos/requisitos-funcionais.md)
-- [Requisitos não funcionais](docs/requisitos/requisitos-nao-funcionais.md)
-- [Priorização de requisitos](docs/requisitos/priorizacao-moscow.md)
-- [Casos de Uso](docs/casos-de-uso/casos-de-uso.md)
-- [Histórias de usuário](docs/historias-de-usuario.md)
-- [Glossário](docs/glossario.md)
-- [Especificação do MVP e Arquitetura](docs/mvp/especificacao-mvp-arquitetura.md)
-- [Especificação arquitetural](docs/arquitetura/especificacao-arquitetural.md)
-- [Diagramas UML](docs/diagramas/)
-- [Pendências da revisão documental](docs/mvp/especificacao-mvp-arquitetura.md#11-pendências-da-revisão-documental)
+| Produto | Projeto |
+| --- | --- |
+| [Requisitos funcionais](docs/requisitos/requisitos-funcionais.md) | [Especificação do MVP](docs/mvp/especificacao-mvp-arquitetura.md) |
+| [Requisitos não funcionais](docs/requisitos/requisitos-nao-funcionais.md) | [Especificação arquitetural](docs/arquitetura/especificacao-arquitetural.md) |
+| [Casos de uso](docs/casos-de-uso/casos-de-uso.md) | [Diagramas UML](docs/diagramas/) |
+| [Histórias de usuário](docs/historias-de-usuario.md) | [Matriz de rastreabilidade](docs/mvp/matriz-rastreabilidade-evidencias.md) |
+| [Glossário](docs/glossario.md) | [Design system](frontend/design-system/README.md) |
 
-## Membros do grupo
+## Equipe
 
-| Membro |
-| --- |
-| Amanda Dias de Souza |
-| Dyonathan Bento Laner |
-| Iuri da Silva Fernandes |
-| Rafaela de Menezes |
-| Rafaela Pacheco Nunes |
-| Sidnei Correia Junior |
+Grupo 03 de Resolução de Problemas IV, na Unipampa. O projeto continua o trabalho de Análise e Projeto de Software (APS).
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="https://github.com/amandadiasdev"><img src="https://github.com/amandadiasdev.png?size=160" width="96" alt="Foto de Amanda Dias de Souza"></a><br>
+      <strong>Amanda Dias de Souza</strong><br>
+      <a href="https://github.com/amandadiasdev">@amandadiasdev</a><br>
+      <sub><a href="mailto:amandadds.aluno@unipampa.edu.br">amandadds.aluno@unipampa.edu.br</a></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://github.com/Dyonathan-Laner"><img src="https://github.com/Dyonathan-Laner.png?size=160" width="96" alt="Foto de Dyonathan Bento Laner"></a><br>
+      <strong>Dyonathan Bento Laner</strong><br>
+      <a href="https://github.com/Dyonathan-Laner">@Dyonathan-Laner</a><br>
+      <sub><a href="mailto:dyonathanlaner.aluno@unipampa.edu.br">dyonathanlaner.aluno@unipampa.edu.br</a></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://github.com/yIuriy"><img src="https://github.com/yIuriy.png?size=160" width="96" alt="Foto de Iuri da Silva Fernandes"></a><br>
+      <strong>Iuri da Silva Fernandes</strong><br>
+      <a href="https://github.com/yIuriy">@yIuriy</a><br>
+      <sub><a href="mailto:iurifernandes.aluno@unipampa.edu.br">iurifernandes.aluno@unipampa.edu.br</a></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="https://github.com/Rafaela-06"><img src="https://github.com/Rafaela-06.png?size=160" width="96" alt="Foto de Rafaela de Menezes"></a><br>
+      <strong>Rafaela de Menezes</strong><br>
+      <a href="https://github.com/Rafaela-06">@Rafaela-06</a><br>
+      <sub><a href="mailto:rafaeladm.aluno@unipampa.edu.br">rafaeladm.aluno@unipampa.edu.br</a></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://github.com/rafaelapnunes"><img src="https://github.com/rafaelapnunes.png?size=160" width="96" alt="Foto de Rafaela Pacheco Nunes"></a><br>
+      <strong>Rafaela Pacheco Nunes</strong><br>
+      <a href="https://github.com/rafaelapnunes">@rafaelapnunes</a><br>
+      <sub><a href="mailto:rafaelanunes.aluno@unipampa.edu.br">rafaelanunes.aluno@unipampa.edu.br</a></sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="https://github.com/sidneicjr28"><img src="https://github.com/sidneicjr28.png?size=160" width="96" alt="Foto de Sidnei Correia Junior"></a><br>
+      <strong>Sidnei Correia Junior</strong><br>
+      <a href="https://github.com/sidneicjr28">@sidneicjr28</a><br>
+      <sub><a href="mailto:sidneicorreia.aluno@unipampa.edu.br">sidneicorreia.aluno@unipampa.edu.br</a></sub>
+    </td>
+  </tr>
+</table>
