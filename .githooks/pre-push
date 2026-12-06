@@ -24,7 +24,10 @@ echo "✅ Build e testes do backend passaram."
 # Cliente Flutter (#326): só valida onde o SDK está instalado, para não travar quem trabalha
 # apenas no backend ou no frontend web.
 if command -v flutter >/dev/null 2>&1; then
-  if ! (cd "$MOBILE_DIR" && flutter analyze && flutter test); then
+  # O Git exporta GIT_DIR e afins no hook. Com eles, o Flutter lê este repositório como se
+  # fosse o do SDK e se apresenta como 0.0.0-unknown, recusando as dependências do pubspec.
+  if ! (cd "$MOBILE_DIR" && unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX \
+    && flutter analyze && flutter test); then
     echo "❌ Análise ou testes do app Flutter falharam."
     echo "Push cancelado."
     exit 1
