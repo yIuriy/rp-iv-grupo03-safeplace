@@ -289,7 +289,7 @@ class SegurancaOcorrenciaPlanoRbacTest {
         @WithMockUser(roles = "SUPERVISOR")
         @DisplayName("Supervisor não pode configurar alerta de ação")
         void supervisorNaoPodeConfigurarAlerta() throws Exception {
-            mockMvc.perform(put("/api/planos-acao/1/alerta")
+            mockMvc.perform(patch("/api/planos-acao/1/alerta")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(JSON_ALERTA))
                     .andExpect(status().isForbidden())
