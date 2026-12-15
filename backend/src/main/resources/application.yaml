@@ -1,0 +1,33 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:safeplace}
+    username: ${DB_USER:safeplace}
+    password: ${DB_PASSWORD:safeplace}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: 8080
+
+springdoc:
+  swagger-ui:
+    path: /docs
+
+# Rotinas agendadas (issue #196). O cron do Spring tem seis campos: segundo, minuto, hora, dia, mês e
+# dia da semana. Por padrão, os alertas de prazo das ações do plano são verificados de hora em hora.
+safeplace:
+  agendamento:
+    ativo: ${SAFEPLACE_AGENDAMENTO_ATIVO:true}
+  plano-acao:
+    alertas:
+      cron: "${SAFEPLACE_ALERTAS_PLANO_CRON:0 0 * * * *}"
+
+# Issue #309: a chave que assina os tokens vem só da variável JWT_SECRET, sem valor padrão.
+# Sem ela, o backend não sobe. Gere uma chave com `openssl rand -base64 32` (veja o .env.example).
+jwt:
+  secret: ${JWT_SECRET:}
+  expiration-ms: ${JWT_EXPIRATION_MS:604800000}
